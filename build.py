@@ -262,7 +262,7 @@ def main():
             size = N[name if name in N and not name.startswith('LEVEL') else 'LEVELPRG'] * 256
             data, sym = assemble(name.lower(), spec[1], org, size, spec[3])
             if 'LEVELE' in sym and 'LENGHT' in sym:   # programs with a level map
-                limit = sym.get('FIREGFX', sym['LEVELE'])
+                limit = min(sym.get('FIREGFX', sym['LEVELE']), 39000)    # 39000 = DSK_SCRBUF, the screen scratch area
                 if sym.get('UNDO', 0) > limit:
                     die('%s: code (ends at %d) runs into the data at %d' % (name, sym['UNDO'], limit))
                 end = sym['LEVELE'] + (sym['HEIGHT'] + 1) * (sym['LENGHT'] + 1)

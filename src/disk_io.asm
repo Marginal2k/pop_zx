@@ -11,6 +11,7 @@
 ;              Registers are not preserved (IX and IY are). Interrupts may be
 ;              enabled on return (callers already expect that from TR-DOS).
 ;              The 128K page in #C000 selected by the caller stays selected.
+;              A block loaded to the screen passes through DSK_SCRBUF.
 ;
 ; Blocks are ZX0-packed where that pays off. A packed block is read straight
 ; into the end of its destination and unpacked in place, so no work buffer is
@@ -90,7 +91,41 @@ TRD_END POP     IX
         ORG     #5DFC
 DSK_SAVE DEFS   8
 
+; A block that goes to the screen (#4000..#5AFF) is never unpacked or read
+; there directly - packed data and half-loaded attributes would flash on
+; screen. It is prepared in DSK_SCRBUF, the attributes are blacked out, and
+; only then the finished picture is copied over.
 TRD_READ
+        LD      A,H
+        SUB     #40
+        CP      #1B
+        JR      NC,TRD_LOAD
+        PUSH    HL              ; screen address
+        PUSH    DE              ; block number
+        LD      HL,DSK_SCRBUF
+        CALL    TRD_LOAD
+        POP     HL
+        ADD     HL,HL
+        ADD     HL,HL
+        ADD     HL,HL
+        LD      DE,DSK_TABLE+4
+        ADD     HL,DE
+        LD      C,(HL)
+        INC     HL
+        LD      B,(HL)          ; BC = length of the picture
+        PUSH    BC
+        LD      HL,#5800
+        LD      DE,#5801
+        LD      BC,767
+        LD      (HL),L
+        LDIR                    ; black on black: nothing is visible
+        POP     BC
+        POP     DE
+        LD      HL,DSK_SCRBUF
+        LDIR
+        RET
+
+TRD_LOAD
         PUSH    IX
         PUSH    HL              ; destination
         EX      DE,HL
@@ -104,7 +139,7 @@ TRD_READ
         CALL    TRD_ENT         ; IX -> table entry
         LD      A,(IX+3)
         OR      A
-        JR      Z,TRD_RAW
+        JP      Z,TRD_RAW
 
 ; ---- packed block
         LD      (TRD_DST+1),HL

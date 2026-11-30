@@ -17,6 +17,10 @@
 DISKIO      EQU #5D68       ; driver address: after the BASIC boot, below the stack/kernel
 DSK_READ    EQU DISKIO
 DSK_INIT    EQU DISKIO+3
+; Scratch memory for pictures on their way to the screen (up to 6912 bytes).
+; 39000 is where the cutscenes are loaded; whenever the game loads a screen,
+; that area is not in use (program code must end below it).
+DSK_SCRBUF  EQU 39000
 
 D_LOADING26 EQU 0   ; loading screen without the last 256 attribute bytes -> #4000
 D_LOADING   EQU 1   ; loading screen                 -> #4000

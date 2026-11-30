@@ -3,6 +3,7 @@
   /                 -> the ZX-M8XXX folder (EMU_DIR)
   /pop/...          -> tools/emu/   (harness page and scripts)
   /media/...        -> build/       (images built by this project)
+  /res/...          -> res/
   POST /result?name=x -> build/emu/x.json   (written atomically)
 """
 import http.server, json, mimetypes, os, re, sys
@@ -20,7 +21,7 @@ SAFE = re.compile(r'^[A-Za-z0-9._-]{1,64}$')
 class H(http.server.SimpleHTTPRequestHandler):
     def translate_path(self, path):
         p = urlparse(path).path
-        for prefix, base in (('/pop/', os.path.join(ROOT, 'tools', 'emu')), ('/media/', os.path.join(ROOT, 'build'))):
+        for prefix, base in (('/pop/', os.path.join(ROOT, 'tools', 'emu')), ('/media/', os.path.join(ROOT, 'build')), ('/res/', os.path.join(ROOT, 'res'))):
             if p.startswith(prefix):
                 return os.path.join(base, *[x for x in p[len(prefix):].split('/') if x and x != '..'])
         return os.path.join(EMU_DIR, *[x for x in p.split('/') if x and x != '..'])
