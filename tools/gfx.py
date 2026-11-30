@@ -67,6 +67,7 @@ SHEETS = [
     ('mirror', 'steelmir.bin', 2160, 3, 56, 2, 2, 'plain', 'mirror, then its mask'),
     ('fire', 'fire.bin', 0, 1, 16, 9, 9, 'plain', 'torch flame, 9 frames'),
     ('font1', 'font1.bin', 0, 1, 8, 96, 16, 'plain', 'ending font, chars 32..127'),
+    ('menu_font', 'menu_font.bin', 0, 1, 8, 96, 16, 'plain', 'menu font, chars 32..127'),
 ] + tiles('tiles') + tiles('tilesa') + longgate('longgate') + longgate('longgata') + longgate('longgatb')
 SCREENS = [('loading', 'loading.bin', 'loading screen (standard 6912-byte screen)')]
 

@@ -57,7 +57,7 @@ STAX    LD      A,22
         LD      (BEGLIV1),A
         LD      HL,GATES
         LD      (AGATES),HL
-START   LD      HL,33000-256
+START   LD      HL,MENUFONT-256
         LD      (23606),HL
         LD      HL,#5B00
         LD      A,#FF
@@ -138,7 +138,7 @@ NRIG    JR      WAIT
 
 INPASS  LD      HL,#C000-256
         LD      (23606),HL
-        LD      HL,33000
+        LD      HL,MENUFONT
         LD      DE,#C000
         LD      BC,768
         LDIR
@@ -1381,6 +1381,13 @@ READY   DEFB    145,0,146,0,147,1,148,2,0
         INCLUDE "kernel_api.inc"
         INCLUDE "disk.inc"
         INCLUDE "menu_level.asm"
+; Menu font (chars 32..127, with Russian letters). The code sets CHARS to
+; MENUFONT-256 and copies the font from here; on the master disk it sat in the
+; program block at 33000 (the author's file "f.fnt"), outside the source.
+MENUFONT EQU    33000
+        ORG     MENUFONT
+        INCBIN  "menu_font.bin"
+        ASSERT  UNDO <= MENUFONT
 ; Torch flame: 9 frames of 16 bytes (8x16 pixels). The kernel (PUTFIR) reads them
 ; from 39450, i.e. from inside every program block.
 FIREGFX EQU     39450

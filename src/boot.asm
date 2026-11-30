@@ -31,4 +31,4 @@ BOOT    DI
         LD      BC,N_INTRO*256+5
         JP      DSK_READ
 
-        ASSERT  $ <= #6100      ; keep clear of the stack
+        ASSERT  $ <= DSK_BUF    ; the loader is transient, but must not sit in the buffer

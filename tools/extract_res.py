@@ -26,3 +26,7 @@ if __name__ == '__main__':
             b = b[:6000] + p
         open(os.path.join(ROOT, 'res', name.lower() + '.bin'), 'wb').write(b)
         print('%-9s #%04X %3d sectors' % (name, d[name], n[name]))
+    # the menu font lives inside the (encrypted) menu program block, at 33000
+    off = ((d['MENU'] >> 8) * 16 + (d['MENU'] & 255)) * 256
+    p, info = decrypt(img[off:off + n['MENU'] * 256], 29300)
+    open(os.path.join(ROOT, 'res', 'menu_font.bin'), 'wb').write(p[33000 - 29300:33000 - 29300 + 768])
