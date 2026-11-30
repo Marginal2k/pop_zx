@@ -427,8 +427,8 @@ AFTER7  LD      DE,D_CUT3
         LD      BC,#1F05
         JR      AFTER+3
 LOADING LD      HL,#4000
-        LD      DE,D_LOADING
-        LD      BC,(N_LOADING-1)*256+5
+        LD      DE,D_LOADING26
+        LD      BC,N_LOADING26*256+5
         CALL    DSK_READ
         RET
 PR2     LD      A,19
@@ -505,8 +505,8 @@ GOONE   LD      SP,(STACK)
         LD      (HL),L
         LDIR
         LD      HL,#4000
-        LD      DE,D_LOADING
-        LD      BC,(N_LOADING-1)*256+5
+        LD      DE,D_LOADING26
+        LD      BC,N_LOADING26*256+5
         CALL    DSK_READ
         LD      HL,29300
         PUSH    HL

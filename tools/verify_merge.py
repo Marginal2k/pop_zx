@@ -30,6 +30,10 @@ for n in range(1, 14):
         elif re.match(r'^\s+INCLUDE\s+"LEVEL\d+.asm"', l): exp.append('        INCLUDE "levels/level%02d.asm"' % n)
         else: exp.append(l)
     while exp and not exp[-1].strip(): exp.pop()
+    # hand edit after the merge: the screen without its last sector is a block of its own
+    for i in range(len(exp) - 1):
+        if exp[i].endswith('LD      DE,D_LOADING') and exp[i + 1].endswith('LD      BC,(N_LOADING-1)*256+5'):
+            exp[i] += '26'; exp[i + 1] = '        LD      BC,N_LOADING26*256+5'
     got = resolve(g, n)
     P = M.load(M.COM, 'PART%d' % n)
     P = [l.replace('LD      IX,STL', 'LD      IX,STL+10       ; as on the master disk (source said STL)') if n == 13 and l == '        LD      IX,STL' else l for l in P]

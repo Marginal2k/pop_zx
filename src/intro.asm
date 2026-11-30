@@ -43,8 +43,8 @@
 INTRO_LOADS
         CALL    #7F28
         LD      HL,#4000
-        LD      DE,D_LOADING
-        LD      BC,(N_LOADING-1)*256+5
+        LD      DE,D_LOADING26
+        LD      BC,N_LOADING26*256+5
         CALL    DSK_READ
         LD      HL,RANDOM       ; = kernel start (#61A8)
         LD      DE,D_KERNEL

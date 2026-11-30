@@ -3,6 +3,8 @@
 
     python build.py            assemble everything, write build/prince.trd
     python build.py --list     also keep sjasmplus listings in build/lst/
+    python build.py --raw      store all blocks unpacked (fast build, no ZX0 needed)
+    python build.py -v         print the free space of every program
     python build.py --res DIR [--out FILE]
                                take resources from DIR first (alternative graphics
                                made with tools/gfx.py), then from res/
@@ -10,7 +12,7 @@
 Needs sjasmplus (https://github.com/z00m128/sjasmplus) in PATH
 (or set the SJASMPLUS environment variable).
 """
-import os, re, struct, subprocess, sys
+import hashlib, os, re, shutil, struct, subprocess, sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(ROOT, 'src')
@@ -18,6 +20,8 @@ RES = os.path.join(ROOT, 'res')
 OUT = os.path.join(ROOT, 'build')
 SJASM = os.environ.get('SJASMPLUS', 'sjasmplus')
 LISTING = '--list' in sys.argv
+VERBOSE = '-v' in sys.argv
+RAW = '--raw' in sys.argv              # do not pack the blocks
 
 
 def _opt(name, default):
@@ -34,7 +38,7 @@ def resfile(name):
     return os.path.join(RES, name)
 
 # block name (D_xxx / N_xxx in src/disk.inc) -> what goes there
-#   ('res', file, load address)            binary resource
+#   ('res', file, load address)            binary resource (LENGTH: bytes really used)
 #   ('asm', source, org, {defines})        assembled program
 BLOCKS = {
     'PRINCE':   ('res', 'prince.bin',   0xC000),
@@ -46,6 +50,7 @@ BLOCKS = {
     'LONGGATA': ('res', 'longgata.bin', 61200),
     'PRINCE2A': ('res', 'prince2a.bin', 0xC000),
     'LOADING':  ('res', 'loading.bin',  0x4000),
+    'LOADING26': ('res', 'loading.bin', 0x4000),
     'PRINCE2C': ('res', 'prince2c.bin', 0xC000),
     'STEELMIR': ('res', 'steelmir.bin', 58608),
     'MUSIC':    ('res', 'music.bin',    0xC000),
@@ -66,6 +71,12 @@ BLOCKS = {
     'DEMO':     ('asm', 'demo.asm',     29300, {}),
     'ENDING':   ('asm', 'ending.asm',   29300, {}),
 }
+# Lengths that differ from the file: the files are whole sectors off the master disk.
+LENGTH = {
+    'LOADING26': 26 * 256,      # the game mostly loads the screen without its last 256 attribute bytes
+    'PRINCE': 78 * 210, 'PRINCE1': 78 * 210,          # 78 sprites of 210 bytes
+    'LONGGATE': 4100, 'LONGGATA': 4100, 'LONGGATB': 4100,   # 17 sectors at 61200 would run past #FFFF
+}
 for _n in range(1, 14):
     BLOCKS['LEVEL%d' % _n] = ('asm', 'game.asm', 29300, {'LVL': _n})
 
@@ -73,15 +84,6 @@ for _n in range(1, 14):
 def die(msg):
     print('ERROR:', msg)
     sys.exit(1)
-
-
-def diskmap():
-    d, n = {}, {}
-    for l in open(os.path.join(SRC, 'disk.inc')):
-        m = re.match(r'^([DN])_(\w+)\s+EQU\s+(#?)([0-9A-Fa-f]+)', l)
-        if m:
-            (d if m.group(1) == 'D' else n)[m.group(2)] = int(m.group(4), 16 if m.group(3) else 10)
-    return d, n
 
 
 def symbols(path):
@@ -118,11 +120,11 @@ def assemble(name, source, org, size, defines=None, extra=()):
     return open(binf, 'rb').read(), symbols(symf)
 
 
-def basic_boot(entry, ts, nsec):
+def basic_boot(entry, addr, ts, nsec):
     """10 RANDOMIZE USR VAL "nnnnn": REM <machine code>
     The code in the REM reads the driver+loader block (track/sector ts, nsec
     sectors) to DISKIO and jumps to it. PROG is 23867 with TR-DOS present."""
-    code = bytes([0x21, 0x00, 0x5E,                    # LD HL,DISKIO
+    code = bytes([0x21, addr & 255, addr >> 8,         # LD HL,DISKIO
                   0x11, ts & 255, ts >> 8,             # LD DE,track/sector
                   0x01, 0x05, nsec,                    # LD BC,nsec*256+5
                   0xCD, 0x13, 0x3D,                    # CALL #3D13
@@ -179,58 +181,147 @@ class Trd:
         return bytes(self.img)
 
 
+def diskmap():
+    """-> block names in D_xxx order, {name: N_xxx}"""
+    d, n = {}, {}
+    for l in open(os.path.join(SRC, 'disk.inc')):
+        m = re.match(r'^([DN])_(\w+)\s+EQU\s+(\d+)', l)
+        if m:
+            (d if m.group(1) == 'D' else n)[m.group(2)] = int(m.group(3))
+    order = sorted(d, key=lambda k: d[k])
+    if [d[k] for k in order] != list(range(len(order))):
+        die('disk.inc: D_xxx numbers must be 0,1,2,... without gaps')
+    return order, n
+
+
+# ---------------------------------------------------------------- ZX0
+def zx0_exe():
+    for c in (os.environ.get('ZX0'), os.path.join(ROOT, 'tools', 'bin', 'zx0.exe'), os.path.join(ROOT, 'tools', 'bin', 'zx0')):
+        if c and os.path.isfile(c):
+            return c
+    return shutil.which('zx0')
+
+
+def zx0(data):
+    """-> (packed bytes, delta). Results are cached in build/zx0cache."""
+    cache = os.path.join(OUT, 'zx0cache')
+    os.makedirs(cache, exist_ok=True)
+    key = os.path.join(cache, hashlib.sha1(data).hexdigest())
+    if os.path.exists(key + '.zx0'):
+        return open(key + '.zx0', 'rb').read(), int(open(key + '.delta').read())
+    exe = zx0_exe()
+    if exe:
+        src = key + '.in'
+        open(src, 'wb').write(data)
+        r = subprocess.run([os.path.abspath(exe), '-f', src, key + '.zx0'], capture_output=True, text=True)
+        os.remove(src)
+        m = re.search(r'\(delta (\d+)\)', r.stdout)
+        if r.returncode or not m:
+            die('zx0 failed: ' + r.stdout + r.stderr)
+        delta = int(m.group(1))
+    else:
+        if not zx0.warned:
+            print('zx0 compressor not found (tools/bin/zx0.exe, %ZX0% or PATH): using the Python port, this takes minutes')
+            zx0.warned = True
+        sys.path.insert(0, os.path.join(ROOT, 'tools', 'third_party'))
+        from zx0 import zx0_compress
+        packed, stats = zx0_compress(bytearray(data))
+        open(key + '.zx0', 'wb').write(bytes(packed))
+        delta = stats['delta']
+    open(key + '.delta', 'w').write(str(delta))
+    return open(key + '.zx0', 'rb').read(), delta
+
+
+zx0.warned = False
+
+
 def main():
     for sub in ('obj', 'lst'):
         os.makedirs(os.path.join(OUT, sub), exist_ok=True)
-    D, N = diskmap()
+    order, N = diskmap()
     trd = Trd()
 
     # 1. kernel first: it exports the API (kernel_api.inc) the programs include
     api = os.path.join(OUT, 'obj', 'kernel_api.inc')
     kbin, ksym = assemble('kernel', 'kernel.asm', 25000, 29300 - 25000, extra=['--exp=' + api])
-    print('kernel    %5d bytes, %d exported symbols' % (len(kbin.rstrip(b'\0')), sum(1 for _ in open(api))))
+    print('kernel    %5d bytes, %d exported symbols' % (ksym['KERNEL_END'] - 25000, sum(1 for _ in open(api))))
 
-    # 2. boot: disk driver + loader
-    bbin, bsym = assemble('boot', 'boot.asm', 0x5E00, 0x300)
-    blen = max(i for i, b in enumerate(bbin) if b) + 1
-    prog, body = basic_boot(bsym['BOOT'], 0x000A, (blen + 255) // 256)
-    trd.put('boot', 'B', len(prog), len(prog), 0x0009, body)
-    trd.put('diskio', 'C', 0x5E00, blen, 0x000A, bbin[:blen])
-
-    # 3. all blocks of the disk map
-    for name in sorted(D, key=lambda n: D[n]):
+    # 2. contents of every block
+    blocks = []                                   # (name, load address, data)
+    for name in order:
         if name not in BLOCKS:
             die('disk.inc has D_%s but build.py does not know what to put there' % name)
         spec = BLOCKS[name]
-        size = N[name] * 256
+        org = spec[2]
         if spec[0] == 'res':
             data = open(resfile(spec[1]), 'rb').read()
-            org = spec[2]
+            data = data[:LENGTH.get(name, len(data))]
+        elif name == 'KERNEL':
+            data = kbin[:ksym['KERNEL_END'] - org]
         else:
-            org = spec[2]
-            objname = name.lower()
-            if name == 'KERNEL':
-                data = kbin[:size]
-                if len(kbin.rstrip(b'\0')) > size:
-                    die('kernel does not fit into N_KERNEL sectors')
-            else:
-                data, sym = assemble(objname, spec[1], org, size, spec[3])
-                # programs with a level map: check that the map is inside the loaded block
-                if 'LEVELE' in sym and 'LENGHT' in sym:
-                    limit = sym.get('FIREGFX', sym['LEVELE'])
-                    if sym.get('UNDO', 0) > limit:
-                        die('%s: code (ends at %d) runs into the data at %d' % (name, sym['UNDO'], limit))
-                    end = sym['LEVELE'] + (sym['HEIGHT'] + 1) * (sym['LENGHT'] + 1)
-                    if end > org + size and name != 'ENDING':
-                        die('%s: level map ends at %d, block is loaded only up to %d' % (name, end, org + size))
-                    if 'UNDO' in sym:
-                        print('%-9s code %5d..%5d  (%d bytes free)' % (name, org, sym['UNDO'], limit - sym['UNDO']))
-        trd.put(name.lower(), 'C', org, min(len(data), size), D[name], data, N[name])
+            size = N[name if name in N and not name.startswith('LEVEL') else 'LEVELPRG'] * 256
+            data, sym = assemble(name.lower(), spec[1], org, size, spec[3])
+            if 'LEVELE' in sym and 'LENGHT' in sym:   # programs with a level map
+                limit = sym.get('FIREGFX', sym['LEVELE'])
+                if sym.get('UNDO', 0) > limit:
+                    die('%s: code (ends at %d) runs into the data at %d' % (name, sym['UNDO'], limit))
+                end = sym['LEVELE'] + (sym['HEIGHT'] + 1) * (sym['LENGHT'] + 1)
+                if end > org + size and name != 'ENDING':
+                    die('%s: level map ends at %d, block is loaded only up to %d' % (name, end, org + size))
+                if 'UNDO' in sym and VERBOSE:
+                    print('%-9s code %5d..%5d  (%d bytes free)' % (name, org, sym['UNDO'], limit - sym['UNDO']))
+        if org + len(data) > 0x10000:
+            die('%s: %d bytes at %d run past #FFFF' % (name, len(data), org))
+        blocks.append((name, org, data))
+
+    # 3. pack, place one after another from track 1, write the driver's table
+    table = []
+    sector = 16
+    raw_total = disk_total = 0
+    for name, org, data in blocks:
+        ulen = len(data)
+        delta, pad, body = 0, 0, data
+        if not RAW:
+            packed, d = zx0(data)
+            nsec = (len(packed) + 255) // 256
+            # in place: the stream must end `delta` bytes past the block and fit below #10000,
+            # and the sectors that hold it must not start below the block
+            if d <= 8 and org + ulen + d <= 0x10000 and nsec * 256 <= ulen + d and nsec < (ulen + 255) // 256:
+                pad = nsec * 256 - len(packed)
+                delta, body = d, bytes(pad) + packed
+        nsec = (len(body) + 255) // 256
+        ts = (sector // 16) << 8 | sector % 16
+        trd.put(name.lower(), 'C', org, len(body), ts, body, nsec)
+        table.append('        DEFB    %2d,%3d,%3d,%d : DEFW %5d : DEFB %3d,0   ; %2d %-9s %s' % (
+            ts & 255, ts >> 8, nsec, delta, ulen, pad, len(table), name, 'ZX0' if delta else 'stored'))
+        if name in ('LOADING26', 'INTRO') and not delta and ulen % 256:
+            die('%s must be packed or a whole number of sectors: the boot loader sits in the sector buffer' % name)
+        raw_total += (ulen + 255) // 256
+        disk_total += nsec
+        sector += nsec
+    with open(os.path.join(OUT, 'obj', 'disk_table.inc'), 'w', newline='\n') as f:
+        f.write('; generated by build.py: sector, track, sectors, delta (0 = stored), length, padding\n' + '\n'.join(table) + '\n')
+
+    # 4. boot: disk driver (with the table) + loader
+    bbin, bsym = assemble('boot', 'boot.asm', bsym_org(), 0x400)
+    blen = bsym['BOOT_END'] - bsym['DISKIO']
+    prog, body = basic_boot(bsym['BOOT'], bsym['DISKIO'], 0x000A, (blen + 255) // 256)
+    trd.put('boot', 'B', len(prog), len(prog), 0x0009, body)
+    trd.put('diskio', 'C', bsym['DISKIO'], blen, 0x000A, bbin[:blen])
 
     img = trd.finish('PRINCE')
-    path = IMAGE
-    open(path, 'wb').write(img)
-    print('written %s  (%d blocks, %d of 2560 sectors used)' % (os.path.relpath(path, ROOT), len(trd.files), len(trd.used)))
+    open(IMAGE, 'wb').write(img)
+    print('written %s  (%d blocks, %d sectors of data%s, %d of 2560 sectors used)' % (
+        os.path.relpath(IMAGE, ROOT), len(blocks), disk_total,
+        '' if RAW else ', %d unpacked' % raw_total, len(trd.used)))
+
+
+def bsym_org():
+    for l in open(os.path.join(SRC, 'disk.inc')):
+        m = re.match(r'^DISKIO\s+EQU\s+#([0-9A-Fa-f]+)', l)
+        if m:
+            return int(m.group(1), 16)
+    die('disk.inc: DISKIO not found')
 
 
 if __name__ == '__main__':

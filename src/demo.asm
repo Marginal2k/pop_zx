@@ -1419,8 +1419,8 @@ CLS1    LD      HL,#5800
         LD      BC,767
         LDIR
         LD      HL,#4000
-        LD      DE,D_LOADING
-        LD      BC,(N_LOADING-1)*256+5
+        LD      DE,D_LOADING26
+        LD      BC,N_LOADING26*256+5
         CALL    DSK_READ
         RET
 INJOY1  PUSH    HL

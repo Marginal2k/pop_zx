@@ -1460,8 +1460,8 @@ REXIT   IM      1
     ENDIF
     IF LVL > 12
         LD      HL,#4000
-        LD      DE,D_LOADING
-        LD      BC,(N_LOADING-1)*256+5
+        LD      DE,D_LOADING26
+        LD      BC,N_LOADING26*256+5
         CALL    DSK_READ
     ENDIF
     IF LVL > 10 && LVL != 12
@@ -1491,15 +1491,15 @@ REXIT   IM      1
         CALL    DSK_READ
         CALL    39000
     ENDIF
-    IF LVL <= 12
+    IF LVL < 12
         LD      HL,#4000
         LD      DE,D_LOADING
-    ENDIF
-    IF LVL < 12
         LD      BC,N_LOADING*256+5
     ENDIF
     IF LVL == 12
-        LD      BC,(N_LOADING-1)*256+5
+        LD      HL,#4000
+        LD      DE,D_LOADING26
+        LD      BC,N_LOADING26*256+5
     ENDIF
     IF LVL <= 12
         CALL    DSK_READ

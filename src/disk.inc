@@ -1,103 +1,108 @@
-; Disk layer interface + disk map.
+; Disk layer interface + list of blocks.
 ;
 ; All disk access of the game goes through the resident driver (disk_io.asm):
 ;   DSK_INIT            - called once by the boot loader
 ;   DSK_READ            - HL = destination address
-;                         DE = block id (D_xxx)
-;                         B  = length in 256-byte sectors (N_xxx), C is ignored
-; To port the game to another disk system replace disk_io.asm, the boot
-; loader and (if block ids mean something else there) the D_xxx values.
+;                         DE = block number (D_xxx)
+;                         BC is ignored by this driver (the code still loads
+;                         N_xxx*256+5 there, as the original did for TR-DOS)
+; The driver knows where a block is on the disk, how long it is and whether it
+; is ZX0-packed: build.py packs and places the blocks and generates that table
+; (build/obj/disk_table.inc), in the order of the D_xxx numbers below.
 ;
-; TR-DOS: D_xxx = track*256+sector (logical track = cylinder*2+side),
-;         N_xxx = number of sectors reserved for the block.
-; build.py reads this file to place the blocks, so move/resize them here.
+; To add a block: give it the next number here and describe it in build.py.
+; To port the game to another disk system: replace disk_io.asm, boot.asm and
+; the image writer in build.py; the D_xxx numbers stay.
 
-DISKIO      EQU #5E00       ; driver address (free RAM below the stack/kernel)
+DISKIO      EQU #5D68       ; driver address: after the BASIC boot, below the stack/kernel
 DSK_READ    EQU DISKIO
 DSK_INIT    EQU DISKIO+3
 
-D_PRINCE    EQU #0100 ; prince sprites, set 1          -> page 6 (#C000)
-D_HIGH      EQU #0500 ; small sprites/digits           -> 57458
-D_PRINCE1   EQU #0505 ; prince sprites, set 2          -> page 1 (#C000)
-D_PRINCE2   EQU #0905 ; enemy sprites (guard)          -> page 3 (#C000)
-D_FIRE      EQU #0B06 ; torch flame (not loaded by the game)
-D_LONGGATE  EQU #0B07 ; gates/doors graphics, set 1    -> 61200 (page 3)
-D_LONGGATA  EQU #0C08 ; gates/doors graphics, set 2
-D_PRINCE2A  EQU #0D09 ; enemy sprites, set A
-D_LOADING   EQU #0F0A ; loading screen                 -> #4000
-D_PRINCE2C  EQU #1105 ; enemy sprites, set C (level 13)
-D_STEELMIR  EQU #1306 ; blades + mirror graphics       -> 58608 (page 3)
-D_MUSIC     EQU #1400 ; in-game music + player         -> page 4 (#C000)
-D_TILES     EQU #160C ; dungeon tiles + drawing code   -> #D800 (page 0)
-D_TILESA    EQU #1902 ; palace tiles + drawing code    -> #D800 (page 0)
-D_ENDFILE   EQU #1B08 ; ending sprites                 -> page 3 (#C000)
-D_FONT1     EQU #1D0A ; ending font                    -> 59282
-D_OMUSIC    EQU #1D0D ; ending music                   -> page 4 (#C000)
-D_ENDING    EQU #1E06 ; ending program                 -> 29300
-D_LEVEL13   EQU #200F ; level 13 program               -> 29300
-D_PRINCE2B  EQU #230D ; enemy sprites, set B (level 12)
-D_LONGGATB  EQU #250E ; gates/doors graphics, set 3
-D_LEVEL12   EQU #260F
-D_CUT1      EQU #290D ; cutscene (after levels 1,5,11) -> 39000
-D_LEVEL11   EQU #2B0B
-D_LEVEL10   EQU #2E09
-D_LEVEL9    EQU #3107
-D_CUT4      EQU #3405 ; cutscene (after level 8)       -> 39000
-D_CUT3      EQU #3604 ; cutscene (after level 7)       -> 39000
-D_LEVEL8    EQU #3803
-D_LEVEL7    EQU #3B01
-D_LEVEL6    EQU #3D0F
-D_LEVEL5    EQU #400D
-D_LEVEL4    EQU #430B
-D_CUT2      EQU #4609 ; cutscene (after level 3)       -> 39000
-D_LEVEL3    EQU #4807
-D_LEVEL2    EQU #4B05
-D_LEVEL1    EQU #4E03 ; level 1 program                -> 29300
-D_MENU      EQU #5101 ; main menu / password entry     -> 29300
-D_KERNEL    EQU #530F ; resident kernel                -> #61A8
-D_INTRO     EQU #5500 ; intro (music, titles)          -> 26000, entry 32000
-D_DEMO      EQU #5E09 ; attract-mode demo level        -> 29300
+D_LOADING26 EQU 0   ; loading screen without the last 256 attribute bytes -> #4000
+D_LOADING   EQU 1   ; loading screen                 -> #4000
+D_INTRO     EQU 2   ; intro (music, titles)          -> 26000, entry 32000
+D_KERNEL    EQU 3   ; resident kernel                -> #61A8
+D_TILES     EQU 4   ; dungeon tiles + drawing code   -> #D800 (page 0)
+D_TILESA    EQU 5   ; palace tiles + drawing code    -> #D800 (page 0)
+D_DEMO      EQU 6   ; attract-mode demo level        -> 29300
+D_MENU      EQU 7   ; main menu / password entry     -> 29300
+D_PRINCE    EQU 8   ; prince sprites, set 1          -> page 6 (#C000)
+D_PRINCE1   EQU 9   ; prince sprites, set 2          -> page 1 (#C000)
+D_PRINCE2   EQU 10  ; enemy sprites (guard)          -> page 3 (#C000)
+D_PRINCE2A  EQU 11  ; enemy sprites, set A
+D_PRINCE2B  EQU 12  ; enemy sprites, set B (level 12)
+D_PRINCE2C  EQU 13  ; enemy sprites, set C (level 13)
+D_HIGH      EQU 14  ; small sprites/digits           -> 57458
+D_STEELMIR  EQU 15  ; blades + mirror graphics       -> 58608 (page 3)
+D_LONGGATE  EQU 16  ; gates/doors graphics, set 1    -> 61200 (page 3)
+D_LONGGATA  EQU 17  ; gates/doors graphics, set 2
+D_LONGGATB  EQU 18  ; gates/doors graphics, set 3
+D_MUSIC     EQU 19  ; in-game music + player         -> page 4 (#C000)
+D_FIRE      EQU 20  ; torch flame (not loaded by the game)
+D_LEVEL1    EQU 21  ; level 1 program                -> 29300
+D_LEVEL2    EQU 22 
+D_LEVEL3    EQU 23 
+D_LEVEL4    EQU 24 
+D_LEVEL5    EQU 25 
+D_LEVEL6    EQU 26 
+D_LEVEL7    EQU 27 
+D_LEVEL8    EQU 28 
+D_LEVEL9    EQU 29 
+D_LEVEL10   EQU 30 
+D_LEVEL11   EQU 31 
+D_LEVEL12   EQU 32 
+D_LEVEL13   EQU 33  ; level 13 program               -> 29300
+D_CUT1      EQU 34  ; cutscene (after levels 1,5,11) -> 39000
+D_CUT2      EQU 35  ; cutscene (after level 3)       -> 39000
+D_CUT3      EQU 36  ; cutscene (after level 7)       -> 39000
+D_CUT4      EQU 37  ; cutscene (after level 8)       -> 39000
+D_ENDING    EQU 38  ; ending program                 -> 29300
+D_ENDFILE   EQU 39  ; ending sprites                 -> page 3 (#C000)
+D_FONT1     EQU 40  ; ending font                    -> 59282
+D_OMUSIC    EQU 41  ; ending music                   -> page 4 (#C000)
+DSK_BLOCKS  EQU 42
 
-N_PRINCE    EQU 64
-N_HIGH      EQU 5
-N_PRINCE1   EQU 64
-N_PRINCE2   EQU 33
-N_FIRE      EQU 1
-N_LONGGATE  EQU 17
-N_LONGGATA  EQU 17
-N_PRINCE2A  EQU 33
+; Original sizes in 256-byte sectors (what the game puts in B; unused by the driver)
+N_LOADING26 EQU 26
 N_LOADING   EQU 27
-N_PRINCE2C  EQU 33
-N_STEELMIR  EQU 10
-N_MUSIC     EQU 44
+N_INTRO     EQU 153
+N_KERNEL    EQU 17
 N_TILES     EQU 38
 N_TILESA    EQU 38
+N_DEMO      EQU 46
+N_MENU      EQU 46
+N_PRINCE    EQU 64
+N_PRINCE1   EQU 64
+N_PRINCE2   EQU 33
+N_PRINCE2A  EQU 33
+N_PRINCE2B  EQU 33
+N_PRINCE2C  EQU 33
+N_HIGH      EQU 5
+N_STEELMIR  EQU 10
+N_LONGGATE  EQU 17
+N_LONGGATA  EQU 17
+N_LONGGATB  EQU 17
+N_MUSIC     EQU 44
+N_FIRE      EQU 1
+N_LEVEL1    EQU 46
+N_LEVEL2    EQU 46
+N_LEVEL3    EQU 46
+N_LEVEL4    EQU 46
+N_LEVEL5    EQU 46
+N_LEVEL6    EQU 46
+N_LEVEL7    EQU 46
+N_LEVEL8    EQU 46
+N_LEVEL9    EQU 46
+N_LEVEL10   EQU 46
+N_LEVEL11   EQU 46
+N_LEVEL12   EQU 46
+N_LEVEL13   EQU 46
+N_CUT1      EQU 30
+N_CUT2      EQU 30
+N_CUT3      EQU 31
+N_CUT4      EQU 31
+N_ENDING    EQU 41
 N_ENDFILE   EQU 34
 N_FONT1     EQU 3
 N_OMUSIC    EQU 9
-N_ENDING    EQU 41
-N_LEVEL13   EQU 46
-N_PRINCE2B  EQU 33
-N_LONGGATB  EQU 17
-N_LEVEL12   EQU 46
-N_CUT1      EQU 30
-N_LEVEL11   EQU 46
-N_LEVEL10   EQU 46
-N_LEVEL9    EQU 46
-N_CUT4      EQU 31
-N_CUT3      EQU 31
-N_LEVEL8    EQU 46
-N_LEVEL7    EQU 46
-N_LEVEL6    EQU 46
-N_LEVEL5    EQU 46
-N_LEVEL4    EQU 46
-N_CUT2      EQU 30
-N_LEVEL3    EQU 46
-N_LEVEL2    EQU 46
-N_LEVEL1    EQU 46
-N_MENU      EQU 46
-N_KERNEL    EQU 17
-N_INTRO     EQU 153
-N_DEMO      EQU 46
-
-N_LEVELPRG  EQU 46      ; every level program is loaded with this many sectors
+N_LEVELPRG  EQU 46      ; every level program

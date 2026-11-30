@@ -2349,6 +2349,7 @@ AMUS    DEFS    3,0
         POP     BC
         POP     AF
         JP      56
+KERNEL_END
 
 ; The tile blocks (res/tiles*.bin) contain drawing code without source that
 ; calls the kernel at fixed addresses, and every program is ORGed right

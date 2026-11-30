@@ -1,5 +1,5 @@
 """Extract the binary resources (graphics, music, blocks without source) from
-the original master disk into res/. Positions come from src/disk.inc."""
+the original master disk into res/."""
 import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from decrypt import decrypt
@@ -8,11 +8,15 @@ RES = ['PRINCE', 'HIGH', 'PRINCE1', 'PRINCE2', 'FIRE', 'LONGGATE', 'LONGGATA', '
        'PRINCE2C', 'STEELMIR', 'MUSIC', 'TILES', 'TILESA', 'ENDFILE', 'FONT1', 'OMUSIC', 'PRINCE2B',
        'LONGGATB', 'CUT1', 'CUT2', 'CUT3', 'CUT4', 'INTRO']
 def diskmap():
-    d = {}; n = {}
-    for l in open(os.path.join(ROOT, 'src', 'disk.inc')):
-        m = re.match(r'^([DN])_(\w+)\s+EQU\s+(#?)([0-9A-Fa-f]+)', l)
-        if m: (d if m.group(1) == 'D' else n)[m.group(2)] = int(m.group(4), 16 if m.group(3) else 10)
+    """positions on the master disk (the table lives in make_src.py)"""
+    import make_src
+    d = {n: p for n, p, sec, c in make_src.DISK}
+    n = {n: sec for n, p, sec, c in make_src.DISK}
+    for old, new in (('LEVEL', 'TILES'), ('LEVELA', 'TILESA')):
+        if old in d and new not in d: d[new], n[new] = d[old], n[old]
     return d, n
+
+
 if __name__ == '__main__':
     img = open(os.path.join(ROOT, 'orig', 'Prince Master.trd'), 'rb').read()
     d, n = diskmap()
