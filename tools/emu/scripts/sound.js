@@ -8,7 +8,7 @@ export async function run(zx, q) {
   zx.pause(); zx.spectrum.bootTrdos();
   const ay = zx.spectrum.ay; if (!ay) return { error: 'no AY object', keys: Object.keys(zx.spectrum).slice(0, 80) };
   let writes = 0; const orig = ay.writeRegister.bind(ay); ay.writeRegister = v => { writes++; return orig(v); };
-  const res = {};
+  const res = {}; const tunes = []; const dump = []; let lastAm = 0;
   const phase = (name, frames, keys) => {
     let audible = 0; const w0 = writes; const first = [];
     for (let f = 0; f < frames; f++) {
@@ -16,6 +16,9 @@ export async function run(zx, q) {
       zx.spectrum.runFrame();
       const r = ay.registers, mix = r[7];
       const on = [0, 1, 2].some(c => (r[8 + c] & 0x1f) && (!(mix & (1 << c)) || !(mix & (8 << c))));
+      const am = zx.peek(0x725c) === 0xcd ? (zx.peek(0x725d) | zx.peek(0x725e) << 8) : 0;
+      if (am !== lastAm) { tunes.push(zx.spectrum.totalFrames + ':' + (am ? am - 6 : 'off')); lastAm = am; }
+      if (on && am && dump.length < 12 && f % 6 === 0) dump.push(Array.from(r.slice(0, 14)).map(v => v.toString(16).padStart(2, '0')).join(' '));
       if (on) { audible++; if (first.length < 3) first.push(zx.spectrum.totalFrames); }
     }
     res[name] = { frames, audible, ayWrites: writes - w0, firstAudibleFrames: first };
@@ -31,5 +34,6 @@ export async function run(zx, q) {
   phase('password_entry', t + 20, keys);
   phase('level_first_1500_frames', 1500);
   phase('level_next_1500_frames', 1500);
+  res.tunes = tunes; res.ayRegsDuringTune = dump;
   await zx.report(res, 'result', q.get('name') || 'sound'); return res;
 }

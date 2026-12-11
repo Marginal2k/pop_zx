@@ -448,6 +448,7 @@ TWE     POP     HL
         POP     BC
         RET
 WOUNOK  LD      SP,(STACK)
+        CALL    SFXKHUR
         LD      HL,59135+6
         LD      A,10
         CALL    IMUSIC
@@ -921,6 +922,8 @@ PUTEDOR PUSH    DE              ;--------
         CP      47
         JR      Z,EDR
         LD      (EOPEN),A
+        CP      2
+        CALL    Z,SFXDOOR
         LD      HL,AGATE
         CALL    FILLD
         CALL    INSCR
@@ -997,6 +1000,7 @@ NOCLOSE RES     7,B
         CALL    Z,KILL
         CP      205
         JR      NZ,NMO1
+        CALL    SFXSLAM
         INC     C
         CALL    RETR
         SET     7,A
@@ -1044,6 +1048,7 @@ COPEN   CALL    INSCR
         NEG
         RRCA
 COPEN1  LD      D,A
+        CALL    SFXGATE
         CALL    PUTGATE
 NEXG    POP     BC
         POP     DE
@@ -1320,6 +1325,7 @@ PUTMAN  PUSH    DE              ;---------
         PUSH    BC
         LD      A,B
         LD      (CURSPR),A
+        CALL    SFXSPR
         LD      (CURDE),DE
         CALL    REST
         CALL    DOALL
@@ -1354,7 +1360,8 @@ FSEAR   LD      A,(HL)
         INC     HL
         INC     HL
         JR      FSEAR
-FFOUND  LD      (HL),C
+FFOUND  CALL    SFXLOOS
+        LD      (HL),C
         INC     HL
         LD      (HL),B
         INC     HL

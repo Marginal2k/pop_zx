@@ -17,6 +17,7 @@
 DISKIO      EQU #5D68       ; driver address: after the BASIC boot, below the stack/kernel
 DSK_READ    EQU DISKIO
 DSK_INIT    EQU DISKIO+3
+DSK_READX   EQU DISKIO+6    ; like DSK_READ, but DE points to an 8-byte table entry of the caller
 ; Scratch memory for pictures on their way to the screen (up to 6912 bytes).
 ; 39000 is where the cutscenes are loaded; whenever the game loads a screen,
 ; that area is not in use (program code must end below it).
@@ -42,7 +43,7 @@ D_LONGGATE  EQU 16  ; gates/doors graphics, set 1    -> 61200 (page 3)
 D_LONGGATA  EQU 17  ; gates/doors graphics, set 2
 D_LONGGATB  EQU 18  ; gates/doors graphics, set 3
 D_MUSIC     EQU 19  ; in-game music + player         -> page 4 (#C000)
-D_FIRE      EQU 20  ; torch flame (not loaded by the game)
+D_GSLOAD    EQU 20  ; General Sound: detect the card, upload the effects (run once by the boot loader)
 D_LEVEL1    EQU 21  ; level 1 program                -> 29300
 D_LEVEL2    EQU 22 
 D_LEVEL3    EQU 23 
@@ -87,7 +88,7 @@ N_LONGGATE  EQU 17
 N_LONGGATA  EQU 17
 N_LONGGATB  EQU 17
 N_MUSIC     EQU 44
-N_FIRE      EQU 1
+N_GSLOAD    EQU 4
 N_LEVEL1    EQU 46
 N_LEVEL2    EQU 46
 N_LEVEL3    EQU 46

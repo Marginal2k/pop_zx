@@ -13,7 +13,12 @@ ROTT    DEFS    256
 
         ORG     29300
 
-        DI
+        JP      PRGGO
+        RET                     ; SNDV_BTN_DN (snd.inc): no sound effects in this program
+        DEFS    2,0
+        RET                     ; SNDV_BTN_UP
+        DEFS    2,0
+PRGGO   DI
 STAX    LD      A,22
         CALL    SETPAGE
         LD      HL,#C000

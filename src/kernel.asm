@@ -26,6 +26,7 @@ FL4     EQU     FL3+448
         ORG     25000
         INCLUDE "kernel_exports.inc"
         INCLUDE "disk.inc"
+        INCLUDE "snd.inc"
 
 RANDOM  PUSH    BC
         PUSH    DE
@@ -1841,7 +1842,7 @@ TBUTTON CALL    COUNT_
         LD      HL,FL
         LD      (ITEM),HL
         CALL    PUTITM
-        DEFS    3,0
+        CALL    SNDV_BTN_DN     ; the author left 3 free bytes here
 NOPEN2_ LD      A,(SAV)
         SUB     "a"
         LD      (PRESS1),A
@@ -1879,7 +1880,7 @@ NOPEN1_ BIT     2,(IY+118)
         SET     0,(IY+71)
         CALL    PUTITM
         RES     0,(IY+71)
-        DEFS    3,0
+        CALL    SNDV_BTN_UP     ; and here
         LD      A,#FF
         LD      (PRESS1),A
         POP     DE

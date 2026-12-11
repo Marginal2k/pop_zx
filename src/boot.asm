@@ -25,6 +25,11 @@ BOOT    DI
         LD      DE,D_LOADING26
         LD      BC,N_LOADING26*256+5
         CALL    DSK_READ
+        LD      HL,#8000        ; General Sound: detect, upload the effects
+        LD      DE,D_GSLOAD
+        LD      BC,N_GSLOAD*256+5
+        CALL    DSK_READ
+        CALL    #8000
         LD      HL,32000        ; intro: loaded to 26000, entry 32000
         PUSH    HL
         LD      HL,26000

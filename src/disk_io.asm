@@ -6,6 +6,7 @@
 ; the two entries below (addresses are fixed in disk.inc):
 ;
 ;   DSK_INIT   one-time setup, called by the boot loader
+;   DSK_READX  DSK_READ for a block described by the caller (DE -> 8-byte entry)
 ;   DSK_READ   load a block:  HL = destination address
 ;                             DE = block number (D_xxx from disk.inc)
 ;              Registers are not preserved (IX and IY are). Interrupts may be
@@ -39,6 +40,8 @@
 
         JP      TRD_READ        ; DSK_READ
         JP      TRD_INIT        ; DSK_INIT
+        JP      TRD_READX       ; DSK_READX
+        DEFB    0               ; SND_DEV (snd.inc)
 
 TRDOS   EQU     #3D13           ; C=5: read B sectors from track D, sector E to HL
 TRDNEXT EQU     #5CF4           ; TR-DOS variable: sector/track after the last one read
@@ -134,7 +137,7 @@ TRD_LOAD
         ADD     HL,HL
         LD      DE,DSK_TABLE
         ADD     HL,DE
-        LD      (TRD_ENT+2),HL
+TRD_LDX LD      (TRD_ENT+2),HL
         POP     HL
         CALL    TRD_ENT         ; IX -> table entry
         LD      A,(IX+3)
@@ -177,6 +180,14 @@ TRD_DST LD      DE,0
         LDIR                    ; put the overlapped bytes back
         POP     IX
         RET
+
+; DSK_READX: HL = destination, DE -> table entry (same 8 bytes as in DSK_TABLE).
+; For transient programs that bring their own blocks (the GS sample bank).
+TRD_READX
+        PUSH    IX
+        PUSH    HL
+        EX      DE,HL
+        JR      TRD_LDX
 
 TRD_INIT
         LD      HL,(#5C3D)      ; ERR_SP: a BASIC/TR-DOS error restarts the

@@ -14,7 +14,11 @@ ROTT    DEFS    256
 
         ORG     29300
 
-        DI
+        JP      PRGGO
+        JP      SFXBTN          ; SNDV_BTN_DN: floor button pressed (called by the kernel)
+        RET                     ; SNDV_BTN_UP: floor button released
+        DEFS    2,0
+PRGGO   DI
     IF LVL < 2
 STAX    LD      A,19
         CALL    SETPAGE
@@ -1928,6 +1932,7 @@ FAR     CALL    INCB
         JR      Z,ARET1
         CALL    TSTSCR
 GBLOCK  LD      SP,(STACK)
+        CALL    SFXBUMP
         JP      GOBLOCK
 ARET    LD      A,(POS)
         LD      B,A
@@ -2239,7 +2244,8 @@ EBLK    SET     1,(IY+55)
         SET     4,(IY+55)
         LD      HL,TBLK
         JP      DO
-EWOUN   SET     1,(IY+55)
+EWOUN   CALL    SFXGHUR
+        SET     1,(IY+55)
         RES     2,(IY+55)
     IF LVL <= 9
         LD      HL,59135+6
@@ -2269,7 +2275,8 @@ NGIVE   LD      HL,59135+6
         JR      Z,EDEAD
 NDECE   LD      HL,TWOUN
         JP      DO
-EBLKED  SET     1,(IY+55)
+EBLKED  CALL    SFXCLSH
+        SET     1,(IY+55)
         RES     3,(IY+55)
         LD      HL,TBLKED
         JP      DO
@@ -2478,7 +2485,10 @@ DELFLIP LD      HL,#4000
     ENDIF
         INCLUDE "kernel_api.inc"
         INCLUDE "disk.inc"
+        INCLUDE "snd.inc"
+        INCLUDE "sfx_ids.inc"
         INCLUDE "game_part.asm"
+        INCLUDE "snd.asm"
     IF LVL < 2
         INCLUDE "levels/level01.asm"
     ENDIF

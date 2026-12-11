@@ -5,3 +5,4 @@ extracted/
 __pycache__/
 make_src.log
 tools/bin/
+sound_src/

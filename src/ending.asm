@@ -23,7 +23,12 @@ LEVELE  ;          1       ;    2      ;     3     ;     4     ;     5     ;    
         DEFB    #7D,#77,#69,#7F,#73,#4F,#39,#37
         DEFB    #2D,#17,#19,#0F,#75,#5F,#49,#77
         ORG     29300
-        DI
+        JP      PRGGO
+        RET                     ; SNDV_BTN_DN (snd.inc): no sound effects in this program
+        DEFS    2,0
+        RET                     ; SNDV_BTN_UP
+        DEFS    2,0
+PRGGO   DI
 STAX    LD      A,19
         CALL    SETPAGE
         LD      HL,59282

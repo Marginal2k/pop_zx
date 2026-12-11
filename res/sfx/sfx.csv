@@ -1,0 +1,33 @@
+# GS sound effects: handle order = line order. name, file (unsigned 8-bit PCM), sample rate
+# Source: PC version (DIGISND*.DAT), names as in SDLPoP.
+FELL_TO_DEATH,fell_to_death.u8,11000
+FALLING,falling.u8,11000
+TILE_CRASHING,tile_crashing.u8,11000
+BUTTON_PRESSED,button_pressed.u8,11000
+GATE_CLOSING,gate_closing.u8,11000
+GATE_OPENING,gate_opening.u8,11000
+GATE_CLOSING_FAST,gate_closing_fast.u8,11000
+GATE_STOP,gate_stop.u8,11000
+BUMPED,bumped.u8,11000
+GRAB,grab.u8,11000
+SWORD_VS_SWORD,sword_vs_sword.u8,11000
+SWORD_MOVING,sword_moving.u8,11000
+GUARD_HURT,guard_hurt.u8,11000
+KID_HURT,kid_hurt.u8,11000
+LEVELDOOR_CLOSING,leveldoor_closing.u8,11000
+LEVELDOOR_SLIDING,leveldoor_sliding.u8,2750
+MEDIUM_LAND,medium_land.u8,11000
+SOFT_LAND,soft_land.u8,11000
+DRINK,drink.u8,11000
+DRAW_SWORD,draw_sword.u8,11000
+LOOSE_SHAKE_1,loose_shake_1.u8,11000
+LOOSE_SHAKE_2,loose_shake_2.u8,11000
+LOOSE_SHAKE_3,loose_shake_3.u8,11000
+FOOTSTEP,footstep.u8,8200
+SKEL_ALIVE,skel_alive.u8,11000
+JUMP_THROUGH_MIRROR,jump_through_mirror.u8,11000
+CHOMPED,chomped.u8,11000
+CHOMPER,chomper.u8,11000
+SPIKED,spiked.u8,11000
+SPIKES,spikes.u8,11000
+PRINCESS_DOOR_OPENING,princess_door_opening.u8,14000

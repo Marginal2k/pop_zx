@@ -21,6 +21,29 @@ g = body('game.asm'); gp = body('game_part.asm')
 # lines added by hand after the merge (torch flame data at 39450)
 ADDED = ('; Torch flame', '; from 39450', 'FIREGFX EQU', '        ORG     FIREGFX', '        INCBIN  "fire.bin"')
 g = [l for l in g if not l.startswith(ADDED)]
+# sound hooks added by hand (snd.asm): whole lines, and the entry vectors at 29300
+SOUND = {'        CALL    SFXSPR', '        CALL    SFXKHUR', '        CALL    SFXBUMP', '        CALL    SFXSLAM',
+         '        CALL    SFXGATE', '        CP      2', '        CALL    Z,SFXDOOR', '        JP      PRGGO',
+         '        JP      SFXBTN          ; SNDV_BTN_DN: floor button pressed (called by the kernel)',
+         '        RET                     ; SNDV_BTN_UP: floor button released', '        DEFS    2,0',
+         '        INCLUDE "snd.inc"', '        INCLUDE "sfx_ids.inc"', '        INCLUDE "snd.asm"'}
+RELABEL = {'PRGGO   DI': '        DI', 'EWOUN   CALL    SFXGHUR': None, 'EBLKED  CALL    SFXCLSH': None, 'FFOUND  CALL    SFXLOOS': None}
+def unsound(L):
+    out = []; pend = None
+    for l in L:
+        if l in SOUND and not (l == '        CP      2' and False): 
+            if l == '        CP      2' and not (out and out[-1].endswith('LD      (EOPEN),A')): out.append(l)
+            continue
+        if l in RELABEL:
+            if RELABEL[l]: out.append(RELABEL[l])
+            else: pend = l.split()[0]
+            continue
+        if pend:
+            l = pend + l[len(pend):] if l.startswith(' ' * 8) else l
+            l = pend.ljust(8) + l[8:]; pend = None
+        out.append(l)
+    return out
+g = unsound(g); gp = unsound(gp)
 for n in range(1, 14):
     L = M.symbolize_disk(M.strip_protection(M.load(M.COM, 'PR%d' % n), 'PR%d' % n), 'x', [])
     exp = []
