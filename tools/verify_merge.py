@@ -22,17 +22,20 @@ g = body('game.asm'); gp = body('game_part.asm')
 ADDED = ('; Torch flame', '; from 39450', 'FIREGFX EQU', '        ORG     FIREGFX', '        INCBIN  "fire.bin"')
 g = [l for l in g if not l.startswith(ADDED)]
 # sound hooks added by hand (snd.asm): whole lines, and the entry vectors at 29300
-SOUND = {'        CALL    SFXSPR', '        CALL    SFXKHUR', '        CALL    SFXBUMP', '        CALL    SFXSLAM',
+SOUND = {'        CALL    SFXSPKD', '        CALL    SFXCHMD', '        CALL    SFXBLAD', '        CALL    SFXDCLS', '        CALL    Z,SFXFALL',
+         '        CALL    SFXSPR', '        CALL    SFXKHUR', '        CALL    SFXBUMP', '        CALL    SFXSLAM',
          '        CALL    SFXGATE', '        CP      2', '        CALL    Z,SFXDOOR', '        JP      PRGGO',
          '        JP      SFXBTN          ; SNDV_BTN_DN: floor button pressed (called by the kernel)',
          '        RET                     ; SNDV_BTN_UP: floor button released', '        DEFS    2,0',
          '        INCLUDE "snd.inc"', '        INCLUDE "sfx_ids.inc"', '        INCLUDE "snd.asm"'}
-RELABEL = {'PRGGO   DI': '        DI', 'EWOUN   CALL    SFXGHUR': None, 'EBLKED  CALL    SFXCLSH': None, 'FFOUND  CALL    SFXLOOS': None}
+RELABEL = {'ENDFAL  CALL    SFXLAND': None, 'NOPENF  CALL    SFXCRSH': None, 'RFALL   CALL    SFXLOO3': None, 'GODRINK CALL    SFXDRNK': None,
+           'GOREADY CALL    SFXDRAW': None, 'GOKICK  CALL    SFXSWNG': None, 'TOTOP   CALL    SFXGRAB': None, 'ERISE   CALL    SFXSKEL': None,
+           'MKMN    CALL    SFXMIRR': None, 'PRGGO   DI': '        DI', 'EWOUN   CALL    SFXGHUR': None, 'EBLKED  CALL    SFXCLSH': None, 'FFOUND  CALL    SFXLOOS': None}
 def unsound(L):
     out = []; pend = None
     for l in L:
         if l in SOUND and not (l == '        CP      2' and False): 
-            if l == '        CP      2' and not (out and out[-1].endswith('LD      (EOPEN),A')): out.append(l)
+            if l == '        CP      2' and not (out and out[-1].endswith(('LD      (EOPEN),A', 'LD      (HEI),A'))): out.append(l)
             continue
         if l in RELABEL:
             if RELABEL[l]: out.append(RELABEL[l])

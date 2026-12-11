@@ -735,7 +735,8 @@ FAG     CALL    TSTZ
         RES     7,A
         CP      " "
         JR      Z,FALLN
-ENDFAL  LD      HL,FLAG
+ENDFAL  CALL    SFXLAND
+        LD      HL,FLAG
         RES     0,(HL)
         LD      A,(LEV)
         INC     A
@@ -750,6 +751,8 @@ FALLN   LD      A,(LEV)
         LD      A,(HEI)
         INC     A
         LD      (HEI),A
+        CP      2
+        CALL    Z,SFXFALL
         LD      IX,FALLC+8
         LD      C,15
         CALL    FALL1
@@ -789,7 +792,8 @@ GOBLOCK LD      IX,BLOCK
         RES     0,(HL)
         JP      WAIT
 
-TOTOP   LD      HL,FLAG
+TOTOP   CALL    SFXGRAB
+        LD      HL,FLAG
         SET     0,(HL)
         SET     2,(HL)
         LD      B,7
@@ -995,7 +999,8 @@ NOFLIP  LD      A,(ALLIV)
         LD      (ALLIV),A
         LD      (LIVES),A
         SET     4,(IY+55)
-GODRINK LD      B,3
+GODRINK CALL    SFXDRNK
+        LD      B,3
         LD      IX,DRIN
         CALL    LOOP
         LD      HL,DRINK+12
@@ -1223,7 +1228,8 @@ GOFLY   LD      A,#FF
         JP      WAIT
 
     ENDIF
-GOREADY LD      IX,READY
+GOREADY CALL    SFXDRAW
+        LD      IX,READY
         LD      A,4
         LD      (KIND),A
         LD      B,4
@@ -1295,7 +1301,8 @@ GSTEPB  LD      IX,STEPB
         LD      B,1
         CALL    LOOP
         JP      BATTLE
-GOKICK  LD      IX,KICK
+GOKICK  CALL    SFXSWNG
+        LD      IX,KICK
         SET     5,(IY+55)
         LD      B,2
         CALL    LOOP
@@ -1366,6 +1373,7 @@ WEXIT   PUSH    BC
         CALL    PUTMAN
         POP     BC
         DJNZ    WEXIT
+        CALL    SFXDCLS
     IF LVL < 12
 REXIT   LD      A,CURLEV
     ENDIF
@@ -1749,7 +1757,8 @@ CHECK   CALL    TSTBLK
 NMM     LD      A,15
         LD      (POS),A
         JP      GBLOCK
-MKMN    CALL    MAKEMAN
+MKMN    CALL    SFXMIRR
+        CALL    MAKEMAN
     ENDIF
 NMIRT   LD      A,(LIVES)
         AND     A
@@ -1903,6 +1912,7 @@ NSPA    CP      "!"
         XOR     A
         LD      (LIVES),A
         CALL    PUTKLIV
+        CALL    SFXSPKD
         LD      SP,(STACK)
         JP      GODEAD1
 NKOL    LD      HL,FLAG
@@ -2293,7 +2303,8 @@ EDEAD   SET     1,(IY+55)
         LD      (EOPEN),A
     ENDIF
         JP      DO
-ERISE   SET     1,(IY+55)
+ERISE   CALL    SFXSKEL
+        SET     1,(IY+55)
         CALL    MAKEDE1
         LD      HL,TRISE
         JP      DO

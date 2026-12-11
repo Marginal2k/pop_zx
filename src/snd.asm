@@ -39,8 +39,16 @@ SFXSPR  PUSH    AF
         CP      9               ; run cycle 8..15: feet land on 9 and 13
         JR      Z,SFXST
         CP      13
+        JR      Z,SFXST
+        CP      17              ; braking stride
+        JR      Z,SFXST
+        CP      45              ; landing after a running jump
+        JR      Z,SFXST
+        CP      68              ; careful step
         JR      NZ,SFXSX
-SFXST   LD      A,SFX_FOOTSTEP
+SFXST   XOR     A
+        LD      (BUMPED),A
+        LD      A,SFX_FOOTSTEP
         CALL    SFX
 SFXSX   POP     HL
         POP     AF
@@ -75,11 +83,89 @@ SFXKHUR PUSH    AF              ; prince hit
 SFXGHUR PUSH    AF              ; guard hit
         LD      A,SFX_GUARD_HURT
         JR      SFXK
-SFXBUMP PUSH    AF              ; ran into a wall
+SFXLOO3 PUSH    AF              ; loose floor breaks away
+        LD      A,SFX_LOOSE_SHAKE_3
+        JR      SFXK
+SFXCRSH PUSH    AF              ; fallen floor tile hits the ground
+        LD      A,SFX_TILE_CRASHING
+        JR      SFXK
+SFXFALL PUSH    AF              ; falling too far to survive: the scream
+        LD      A,SFX_FALLING
+        JR      SFXK
+SFXSPKD PUSH    AF              ; impaled on spikes
+        LD      A,SFX_SPIKED
+        JR      SFXK
+SFXCHMD PUSH    AF              ; cut by the blades
+        LD      A,SFX_CHOMPED
+        JR      SFXK
+SFXDRNK PUSH    AF              ; drinks a potion
+        LD      A,SFX_DRINK
+        JR      SFXK
+SFXDRAW PUSH    AF              ; draws the sword
+        LD      A,SFX_DRAW_SWORD
+        JR      SFXK
+SFXSWNG PUSH    AF              ; strikes
+        LD      A,SFX_SWORD_MOVING
+        JR      SFXK
+SFXGRAB PUSH    AF              ; catches a ledge
+        LD      A,SFX_GRAB
+        JR      SFXK
+SFXSKEL PUSH    AF              ; the skeleton comes alive (level 3)
+        LD      A,SFX_SKEL_ALIVE
+        JR      SFXK
+SFXMIRR PUSH    AF              ; through the mirror (level 4)
+        LD      A,SFX_JUMP_THROUGH_MIRROR
+        JR      SFXK
+SFXDCLS PUSH    AF              ; prince has left through the exit: the door shuts
+        LD      A,SFX_LEVELDOOR_CLOSING
+        JR      SFXK
+SFXBUMP PUSH    AF              ; ran into a wall: once, until the prince takes a step again
+        LD      A,(BUMPED)      ; (the game retries the move for as long as the key is held)
+        OR      A
+        JR      NZ,SFXBU1
+        INC     A
+        LD      (BUMPED),A
         LD      A,SFX_BUMPED
         JR      SFXK
+SFXBU1  POP     AF
+        RET
+BUMPED  DEFB    0
 SFXCLSH PUSH    AF              ; blade against blade
         LD      A,SFX_SWORD_VS_SWORD
 SFXK    CALL    SFX
         POP     AF
         RET
+
+; Landed after a fall. HEI = floors fallen beyond the first: 0 soft, 1 hard (costs a life), 2+ fatal.
+SFXLAND PUSH    AF
+        LD      A,(HEI)
+        OR      A
+        LD      A,SFX_SOFT_LAND
+        JR      Z,SFXK
+        LD      A,(HEI)
+        DEC     A
+        LD      A,SFX_MEDIUM_LAND
+        JR      Z,SFXK
+        LD      A,SFX_FELL_TO_DEATH
+        JR      SFXK
+
+; Blades on screen were just drawn: one snap when the kernel reports them shut
+; (STPOS is #FF while they are open).
+SFXBLAD PUSH    AF
+        PUSH    HL
+        LD      HL,LASTBL
+        LD      A,(STPOS)
+        INC     A
+        JR      Z,SFXBO
+        LD      A,(HL)
+        LD      (HL),1
+        OR      A
+        JR      NZ,SFXBX
+        LD      A,SFX_CHOMPER
+        CALL    SFX
+        JR      SFXBX
+SFXBO   LD      (HL),A
+SFXBX   POP     HL
+        POP     AF
+        RET
+LASTBL  DEFB    0

@@ -46,6 +46,7 @@ TST3    PUSH    BC
         CALL    INCB
         JR      TST2+1
 STDIE   LD      SP,(STACK)
+        CALL    SFXCHMD
         LD      A,(STPOS)
         LD      (POS),A
         CALL    MAKEDE
@@ -706,6 +707,7 @@ DOALL   CALL    PUTEDOR         ;--------
         LD      (STPOS),A
         CALL    STREST
         CALL    STPUT
+        CALL    SFXBLAD
         POP     DE
         POP     IX
     IF LVL != 4 && LVL < 11
@@ -1694,7 +1696,8 @@ NEXF1   POP     IX
         POP     DE
         POP     BC
         JR      NEXF
-RFALL   LD      A," "
+RFALL   CALL    SFXLOO3
+        LD      A," "
         IM      1
         INC     HL
         INC     HL
@@ -1869,7 +1872,8 @@ ENDFALL CP      "a"
         POP     HL
         POP     DE
         POP     BC
-NOPENF  LD      A,"."
+NOPENF  CALL    SFXCRSH
+        LD      A,"."
         CALL    PUTMAP2
         CALL    INSCR
         JR      C,NPO
