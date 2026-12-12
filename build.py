@@ -5,8 +5,8 @@
     python build.py --list     also keep sjasmplus listings in build/lst/
     python build.py --raw      store all blocks unpacked (fast build, no ZX0 needed)
     python build.py -v         print the free space of every program
-    python build.py --res DIR [--out FILE]
     python build.py --name boot            catalogue name of the game (default Prince); boot = starts by itself
+    python build.py --res DIR [--out FILE]
                                take resources from DIR first (alternative graphics
                                made with tools/gfx.py), then from res/
 
