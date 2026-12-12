@@ -15,6 +15,7 @@ Sources (sound_src/, not in git):
 """
 import base64, csv, io, json, os, wave
 import numpy as np
+import digi2ay
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 SS = os.path.join(ROOT, 'sound_src')
@@ -174,6 +175,8 @@ JINGLES = [
 ]
 
 SRC_NAMES = {
+    'D3': 'сэмпл PC → AY, три канала: два тона по главным частотам + шум (tools/digi2ay.py)',
+    'D1': 'сэмпл PC → AY, один канал: тон и/или шум с одной громкостью — может звучать поверх музыки',
     'C64': 'C64 → AY (SID, три голоса сведены в каналы AY)',
     'VIC': 'VIC-20 → AY (один голос, без огибающих)',
     'P4': 'Plus/4 → AY (тон + шум, покадровые данные; рендер этого стенда)',
@@ -202,6 +205,12 @@ def build():
             item = {'key': key, 'name': name, 'note': note, 'cands': []}
             if r:
                 uri, dur = to_data_uri(*load_wav(r)); item['ref'] = {'uri': uri, 'dur': round(dur, 2)}
+            if r:                                   # our own conversion of the reference sample
+                x, rate = load_wav(r)
+                for mode, src in (('3ch', 'D3'), ('1ch', 'D1')):
+                    fr = digi2ay.analyse(x, rate, mode)
+                    uri, dur = to_data_uri(*digi2ay.render(fr, mode))
+                    item['cands'].append({'src': src, 'label': os.path.splitext(os.path.basename(r))[0], 'uri': uri, 'dur': round(dur, 2)})
             for c in cands:
                 uri, dur = clip(c)
                 item['cands'].append({'src': c[0], 'label': c[1], 'uri': uri, 'dur': round(dur, 2)})
@@ -265,6 +274,7 @@ button.play.playing { background:var(--acc); color:var(--card); }
 Дальше — варианты, пригодные для AY, из разобранных пакетов. Нажмите ▶, чтобы послушать, и отметьте галочкой то, что берём.
 Можно отметить несколько (например, чтобы чередовать) или поставить «без звука». Список выбранного собирается внизу — его достаточно скопировать и прислать.</p>
 <div class="legend" id="legend"></div>
+<p class="lead"><b>D3</b> и <b>D1</b> — наши собственные звуки: эталонный сэмпл разобран по кадрам (50 раз в секунду: громкость, главные частоты, доля и яркость шума) и сыгран заново средствами AY. Это не цифровой звук, а его пересказ чипом.</p>
 
 <h2>Эффекты</h2>
 <div id="effects"></div>
@@ -285,7 +295,7 @@ button.play.playing { background:var(--acc); color:var(--card); }
 </main>
 <script>
 const DATA = /*DATA*/;
-const KEY = 'pop-ay-stand-v1';
+const KEY = 'pop-ay-stand-v1';   // the choice survives a rebuilt page: candidates are stored by name
 let state = {};
 try { state = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { state = {}; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
