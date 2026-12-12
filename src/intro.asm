@@ -49,22 +49,7 @@
         JP      DSK_READ
         ASSERT  $ == #7E46
 
-; loading screen, kernel, dungeon tiles
-INTRO_LOADS
-        CALL    #7F28
-        LD      HL,#4000
-        LD      DE,D_LOADING26
-        LD      BC,N_LOADING26*256+5
-        CALL    DSK_READ
-        LD      HL,RANDOM       ; = kernel start (#61A8)
-        LD      DE,D_KERNEL
-        LD      BC,N_KERNEL*256+5
-        CALL    DSK_READ
-        LD      HL,#D800
-        LD      DE,D_TILES
-        LD      BC,N_TILES*256+5
-        CALL    DSK_READ
-        RET
+        DEFS    #7E6E-$,0               ; INTRO_LOADS used to be here
         ASSERT  $ == #7E6E
 
 ;------------------------------------------------------------------------------
@@ -115,6 +100,30 @@ PICGO   LD      A,(PICNUM)
 PICTAB  DEFW    PIC1B,PIC1A, PIC2B,PIC2A, PIC3B,PIC3A, PIC4B,PIC4A
 
         INCLUDE "dzx0_standard.asm"
+
+
+; loading screen, kernel, dungeon tiles
+; A key press leaves the intro from inside its interrupt handler, whatever the
+; main code was doing: the figure fade (#7E6E) keeps IY busy, and the menu and
+; the ROM interrupt both need IY = #5C3A. The original went on with the wrong
+; IY and the menu crashed.
+INTRO_LOADS
+        DI
+        LD      IY,#5C3A
+        CALL    #7F28
+        LD      HL,#4000
+        LD      DE,D_LOADING26
+        LD      BC,N_LOADING26*256+5
+        CALL    DSK_READ
+        LD      HL,RANDOM       ; = kernel start (#61A8)
+        LD      DE,D_KERNEL
+        LD      BC,N_KERNEL*256+5
+        CALL    DSK_READ
+        LD      HL,#D800
+        LD      DE,D_TILES
+        LD      BC,N_TILES*256+5
+        CALL    DSK_READ
+        RET
 
 PIC1B   INCBIN  "intro_title.bmp.zx0"
 PIC1A   INCBIN  "intro_title.atr.zx0"
