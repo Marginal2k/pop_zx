@@ -6,6 +6,7 @@
     python build.py --raw      store all blocks unpacked (fast build, no ZX0 needed)
     python build.py -v         print the free space of every program
     python build.py --res DIR [--out FILE]
+    python build.py --name boot            catalogue name of the game (default Prince); boot = starts by itself
                                take resources from DIR first (alternative graphics
                                made with tools/gfx.py), then from res/
 
@@ -30,6 +31,7 @@ def _opt(name, default):
 
 RES_ALT = _opt('--res', None) and os.path.abspath(_opt('--res', None))
 IMAGE = os.path.abspath(_opt('--out', os.path.join(OUT, 'prince.trd')))
+NAME = _opt('--name', 'Prince')[:8]          # catalogue name of the monoblock (TR-DOS starts a file called boot by itself)
 
 
 def resfile(name):
@@ -431,10 +433,10 @@ def main():
     # The catalogue shows the monoblock: "Prince" covers the first 255 sectors (TR-DOS loads
     # only the BASIC part of it), the rest goes on in Prince.0, Prince.1, ... right behind it.
     total = sector - MONO_START
-    trd.files.append(('Prince', 'B', len(prog), len(prog), min(total, 255), ts(MONO_START)))
+    trd.files.append((NAME, 'B', len(prog), len(prog), min(total, 255), ts(MONO_START)))
     for i, first in enumerate(range(255, total, 255)):
         n = min(255, total - first)
-        trd.files.append(('Prince', str(i), 0, (n * 256) & 0xFFFF, n, ts(MONO_START + first)))
+        trd.files.append((NAME, str(i), 0, (n * 256) & 0xFFFF, n, ts(MONO_START + first)))
 
     img = trd.finish('PRINCE')
     open(IMAGE, 'wb').write(img)
