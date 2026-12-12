@@ -18,6 +18,11 @@ DISKIO      EQU #5D68       ; driver address: after the BASIC boot, below the st
 DSK_READ    EQU DISKIO
 DSK_INIT    EQU DISKIO+3
 DSK_READX   EQU DISKIO+6    ; like DSK_READ, but DE points to an 8-byte table entry of the caller
+
+; Kempston joystick: the tail of the kernel's INJOY. The boot loader puts it where
+; the BASIC line was (free once the game runs) and sets KEMPON if a joystick answers.
+KJOY        EQU #5D3B
+KEMPON      EQU KJOY+1      ; 0 = no joystick
 ; Scratch memory for pictures on their way to the screen (up to 6912 bytes).
 ; 39000 is where the cutscenes are loaded; whenever the game loads a screen,
 ; that area is not in use (program code must end below it).

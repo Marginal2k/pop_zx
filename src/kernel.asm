@@ -185,10 +185,8 @@ NOO     LD      A,#7F
         RRA
         JR      C,NSP
         RES     0,C
-NSP     LD      A,C
-        OR      #E0
-        POP     BC
-        RET
+NSP     JP      KJOY            ; adds the Kempston joystick, then LD A,C: OR #E0: POP BC: RET
+        DEFS    2,0             ; (those five bytes were here)
 IROT2   LD      C,#FF
         RRCA
         RL      C
