@@ -7,3 +7,4 @@ make_src.log
 tools/bin/
 sound_src/
 sound_stand/
+tests/plusd/out/
