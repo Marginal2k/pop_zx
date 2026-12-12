@@ -51,7 +51,8 @@ GFIX    LD      E,(HL)
         LD      DE,7
         ADD     HL,DE
         JR      GFIX
-GFIXED  CALL    DETECT
+GFIXED  CALL    KSETUP          ; joystick
+        CALL    DETECT
         RET     C               ; no card (or too little RAM): the game stays silent on GS
         CALL    SENDALL
         RET     C
@@ -322,4 +323,90 @@ BUFP    DEFW    0
         INCLUDE "gs_bank.inc"   ; GS_NEED, GS_RECS (note, priority, length), GS_CHUNKS (disk entries)
 
         ALIGN   256             ; whole sectors: the boot loader sits in the driver's sector buffer
+;------------------------------------------------------------------------------
+; Kempston joystick: put the resident readers in place, see what is plugged in.
+; (Here and not in the boot loader only because this block has the room.)
+KSETUP
+        LD      HL,KJOYSRC      ; the joystick reader goes over the BASIC line
+        LD      DE,KJOY
+        LD      BC,KJOYLEN
+        LDIR
+        EI                      ; Kempston present? Right after an interrupt the port of a machine
+        LD      BC,#1000        ; without one does not return screen attributes yet; five low
+KTEST   HALT                    ; bits clear 16 frames running = a joystick at rest
+        IN      A,(#1F)
+        OR      C
+        LD      C,A
+        DJNZ    KTEST
+        LD      (KRAW),A
+        AND     #1F
+        JR      NZ,KNONE
+        INC     A
+        LD      (KEMPON),A
+; Second button (bit 5 = jump: Next, Evo and other "extended" Kempstons). On a plain
+; interface the three upper bits may be anything (a Scorpion returns disk controller
+; signals there), so they are trusted only if all three were 0 at rest. Holding K
+; while the game starts turns that decision over. Blue border = second button on.
+        LD      A,C
+        AND     #E0
+        LD      B,A             ; 0 = looks like an extended one
+        LD      A,#BF
+        IN      A,(#FE)
+        AND     4               ; K
+        JR      NZ,KNOK
+        LD      A,B
+        SUB     1
+        SBC     A,A             ; 0 -> #FF, anything else -> 0
+        LD      B,A
+KNOK    LD      A,B
+        OR      A
+        JR      NZ,KNONE
+        LD      A,#3F
+        LD      (KEXT),A
+        LD      A,1
+        OUT     (#FE),A
+        LD      B,15
+KBLUE   HALT
+        DJNZ    KBLUE
+        XOR     A
+        OUT     (#FE),A
+KNONE   DI
+        RET
+
+; INJOY of the kernel ends here: C = keys read so far, a 0 bit = pressed
+; (0 fire, 1 up, 2 down, 3 right, 4 left); the caller's BC is on the stack.
+KJOYSRC
+        DISP    KJOY
+        LD      A,0             ; KEMPON
+        OR      A
+        JR      Z,KJEND
+        IN      A,(#1F)         ; 1 bits = pressed: 0 right, 1 left, 2 down, 3 up, 4 fire, 5 jump
+        AND     #1F             ; KEXT
+        RRA
+        JR      NC,$+4
+        RES     3,C
+        RRA
+        JR      NC,$+4
+        RES     4,C
+        RRA
+        JR      NC,$+4
+        RES     2,C
+        RRA
+        JR      NC,$+4
+        RES     1,C
+        RRA
+        JR      NC,$+4
+        RES     0,C
+        RRA
+        JR      NC,$+4
+        RES     1,C             ; second button = up
+KJEND   LD      A,C
+        OR      #E0
+        POP     BC
+        RET
+        ASSERT  $ <= KRAW
+        ENT
+KJOYLEN EQU     $-KJOYSRC
+
+
 GSLOAD_END

@@ -375,6 +375,12 @@ def main():
         if spec[0] == 'res':
             data = open(resfile(spec[1]), 'rb').read()
             data = data[:LENGTH.get(name, len(data))]
+            if name.startswith('CUT'):            # skipping a cutscene: fire (Space, 0, the joystick) through the kernel's INJOY
+                key = bytes([0x3E, 0x7F, 0xDB, 0xFE, 0x1F])             # LD A,#7F: IN A,(#FE): RRA
+                if data.count(key) != 1:
+                    die('%s: the key check is not where it was' % spec[1])
+                injoy = ksym['INJOY']
+                data = data.replace(key, bytes([0xCD, injoy & 255, injoy >> 8, 0x1F, 0]))   # CALL INJOY: RRA: NOP
         elif name == 'KERNEL':
             data = kbin[:ksym['KERNEL_END'] - org]
         elif name == 'MUSIC':

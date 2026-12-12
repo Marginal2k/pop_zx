@@ -23,6 +23,8 @@ DSK_READX   EQU DISKIO+6    ; like DSK_READ, but DE points to an 8-byte table en
 ; the BASIC line was (free once the game runs) and sets KEMPON if a joystick answers.
 KJOY        EQU #5D3B
 KEMPON      EQU KJOY+1      ; 0 = no joystick
+KEXT        EQU KJOY+8      ; mask of the port bits in use: #1F, or #3F with a second button (bit 5 = jump)
+KRAW        EQU KJOY+44     ; what port #1F returned at rest when the game started (all samples ORed)
 ; Scratch memory for pictures on their way to the screen (up to 6912 bytes).
 ; 39000 is where the cutscenes are loaded; whenever the game loads a screen,
 ; that area is not in use (program code must end below it).

@@ -8,7 +8,7 @@ export async function run(zx, q) {
   await zx.loadUrl((q.get('trd') || '/media/prince.trd') + '?' + Date.now(), { name: 'prince.trd' });
   zx.pause(); zx.spectrum.bootTrdos();
   const res = { shots: [] };
-  const info = () => { const r = zx.captureRegisters(); return 'pc=' + r.pc.toString(16) + ' sp=' + r.sp.toString(16) + ' frame=' + zx.spectrum.totalFrames + ' kemp=' + zx.peek(0x5D3C) + ' prg=' + Array.from({ length: 12 }, (_, i) => zx.peek(29301 + i).toString(16).padStart(2, '0')).join(''); };
+  const info = () => { const r = zx.captureRegisters(); return 'pc=' + r.pc.toString(16) + ' sp=' + r.sp.toString(16) + ' frame=' + zx.spectrum.totalFrames + ' kemp=' + zx.peek(0x5D3C) + '/' + zx.peek(0x5D43).toString(16) + '/' + zx.peek(0x5D67).toString(16) + ' prg=' + Array.from({ length: 12 }, (_, i) => zx.peek(29301 + i).toString(16).padStart(2, '0')).join(''); };
   const shot = label => res.shots.push({ label, info: info(), scr: Array.from(zx.peekRange ? zx.peekRange(0x4000, 6912) : Array.from({ length: 6912 }, (_, i) => zx.peek(0x4000 + i))) });
   for (const st of (q.get('steps') || 'F500,S').split(',')) {
     const c = st[0], a = st.slice(1);

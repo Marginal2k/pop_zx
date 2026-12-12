@@ -62,20 +62,6 @@ FIXT    LD      E,(HL)
         LD      (#5C8D),A       ; ATTR P / ATTR T
         LD      (#5C8E),A
         LD      SP,#61A7
-        LD      HL,KJOYSRC      ; the joystick reader goes over the BASIC line
-        LD      DE,KJOY
-        LD      BC,KJOYLEN
-        LDIR
-        EI                      ; Kempston present? Right after an interrupt the port of a machine
-        LD      B,8             ; without one does not return screen attributes yet; five low
-KTEST   HALT                    ; bits clear eight frames running = a joystick at rest
-        IN      A,(#1F)
-        AND     #1F
-        JR      NZ,KNONE
-        DJNZ    KTEST
-        INC     A
-        LD      (KEMPON),A
-KNONE   DI
         CALL    DSK_INIT
         LD      HL,#4000        ; loading screen
         LD      DE,D_LOADING26
@@ -94,36 +80,5 @@ KNONE   DI
         LD      BC,N_INTRO*256+5
         JP      DSK_READ
 BASEIDX DEFW    0
-
-; INJOY of the kernel ends here: C = keys read so far, a 0 bit = pressed
-; (0 fire, 1 up, 2 down, 3 right, 4 left); the caller's BC is on the stack.
-KJOYSRC
-        DISP    KJOY
-        LD      A,0             ; KEMPON
-        OR      A
-        JR      Z,KJEND
-        IN      A,(#1F)         ; 1 bits = pressed: 0 right, 1 left, 2 down, 3 up, 4 fire
-        RRA
-        JR      NC,$+4
-        RES     3,C
-        RRA
-        JR      NC,$+4
-        RES     4,C
-        RRA
-        JR      NC,$+4
-        RES     2,C
-        RRA
-        JR      NC,$+4
-        RES     1,C
-        RRA
-        JR      NC,$+4
-        RES     0,C
-KJEND   LD      A,C
-        OR      #E0
-        POP     BC
-        RET
-        ASSERT  $ <= DISKIO
-        ENT
-KJOYLEN EQU     $-KJOYSRC
 BOOT_END
         ASSERT  BOOT_END <= DSK_BUF + 256

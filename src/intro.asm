@@ -61,6 +61,15 @@ TITLES  INCBIN  "intro_titles.bin"
         DEFS    #8FDF-$,0
 
 ;------------------------------------------------------------------------------
+; Leaving the intro: Space or the joystick's fire (it was LD A,#7F: IN A,(#FE): RRA)
+        ORG     #9003                   ; titles
+        CALL    INTROKEY
+        DEFS    2,0
+        ORG     #91E6                   ; pictures (interrupt handler)
+        CALL    INTROKEY
+        DEFS    2,0
+
+;------------------------------------------------------------------------------
 ; Logo "Prince of Persia": copied over the title picture as it is
         ORG     #983E
         INCBIN  "intro_logo.scr",2048,4864
@@ -123,6 +132,21 @@ INTRO_LOADS
         LD      DE,D_TILES
         LD      BC,N_TILES*256+5
         CALL    DSK_READ
+        RET
+
+; "Skip" pressed? -> NC = Space or the joystick's fire
+INTROKEY
+        LD      A,#7F
+        IN      A,(#FE)
+        RRA
+        RET     NC
+        LD      A,(KEMPON)
+        OR      A
+        SCF
+        RET     Z
+        IN      A,(#1F)
+        AND     #10
+        SUB     1
         RET
 
 PIC1B   INCBIN  "intro_title.bmp.zx0"
