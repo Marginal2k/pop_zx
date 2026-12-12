@@ -185,6 +185,48 @@ def render(frames, mode='3ch', rate=44100):
     return out, rate
 
 
+def render_regs(frames, rate=44100):
+    """frames: 14 AY registers per 1/50 s -> samples (mono). Envelopes are not modelled."""
+    spf = rate // FPS
+    n = len(frames) * spf
+    out = np.zeros(n)
+    ph = np.zeros(3); nph = 0.0
+    bits = _noise_bits(1 << 17)
+    t = np.arange(spf)
+    for i, r in enumerate(frames):
+        y = np.zeros(spf)
+        npd = max(1, r[6] & 31)
+        step = AY_CLOCK / (16 * npd) / rate
+        nb = bits[(nph + step * t).astype(np.int64) % len(bits)]
+        nph = (nph + step * spf) % len(bits)
+        for ch in range(3):
+            v = r[8 + ch] & 15
+            if not v:
+                continue
+            ton, non = not (r[7] >> ch) & 1, not (r[7] >> (3 + ch)) & 1
+            g = np.ones(spf)
+            if ton:
+                per = max(1, r[2 * ch] | (r[2 * ch + 1] & 15) << 8)
+                st = AY_CLOCK / (16 * per) / rate
+                p = ph[ch] + st * t
+                ph[ch] = (ph[ch] + st * spf) % 1.0
+                g = g * ((p % 1.0) < 0.5)
+            if non:
+                g = g * nb
+            if ton or non:
+                y += LEVEL[v] * g
+        out[i * spf:(i + 1) * spf] = y
+    if n:                                           # remove the DC part
+        k = np.exp(-2 * np.pi * 20 / rate)
+        dc = 0.0
+        y2 = np.empty(n)
+        for j in range(n):
+            dc = k * dc + (1 - k) * out[j]
+            y2[j] = out[j] - dc
+        out = y2
+    return out, rate
+
+
 if __name__ == '__main__':
     import sys
     x = (np.frombuffer(open(sys.argv[1], 'rb').read(), dtype=np.uint8).astype(np.float64) - 128) / 128

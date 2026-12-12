@@ -23,6 +23,7 @@ C64 = os.path.join(SS, 'pop_sfx_c64_ay_v0.2', 'pop_sfx_c64_ay_v0.2', 'wav_ay')
 VIC = os.path.join(SS, 'pop_vic20_sfx_ay_v0.1', 'pop_vic20_sfx_ay', 'wav')
 PC = os.path.join(SS, 'PoP_PC_sounds_v0.1', 'PoP_PC_sounds')
 P4 = os.path.join(SS, 'PoP_plus4_sounds_v0.1', 'frames.csv')
+SAM = os.path.join(SS, 'SAM_PoP_Vortex_TS_pack_v0.1', 'SAM_PoP_Vortex_TS', 'tools', 'regs')
 OUT = os.path.join(ROOT, 'sound_stand', 'ay_stand.html')
 
 AY_CLOCK = 1773400
@@ -96,7 +97,44 @@ def render_plus4():
     return out, 44100
 
 
+def render_sam(num, max_s=60):
+    """A SAM Coupe sound (SAA1099 register log, 32 bytes a frame) as two AY chips would play it.
+    The SAA -> 2 x AY mapping is the one of the pack's saa2ts.py: SAA channels 0-2 -> chip 1,
+    3-5 -> chip 2, one noise generator per chip."""
+    import math
+    regs = open(os.path.join(SAM, 'sam_pop_song%02d.saa' % num), 'rb').read()
+    clk = 1750000.0
+    def ay_vol(a):
+        return 0 if a <= 0 else max(1, min(15, int(round(15 + 2 * math.log2(a / 15.0)))))
+    def freq(r, c):
+        return 15625.0 * (1 << ((r[0x10 + c // 2] >> ((c & 1) * 4)) & 7)) / (511.0 - r[8 + c])
+    chips = [[], []]
+    for i in range(min(len(regs) // 32, max_s * 50)):
+        r = regs[i * 32:i * 32 + 32]
+        on = r[0x1c] & 1
+        for chip in range(2):
+            ay = [0] * 14; mix = 0x3f
+            for k in range(3):
+                c = chip * 3 + k
+                p = max(1, min(4095, int(round(clk / (16 * freq(r, c))))))
+                ay[k * 2] = p & 255; ay[k * 2 + 1] = p >> 8
+                a = max(r[c] & 15, r[c] >> 4) if on else 0
+                tn, nz = r[0x14] >> c & 1, r[0x15] >> c & 1
+                if a and (tn or nz):
+                    ay[8 + k] = ay_vol(a)
+                    if tn: mix &= ~(1 << k)
+                    if nz: mix &= ~(8 << k)
+            nm = (r[0x16] >> (4 * chip)) & 3
+            rate = {0: 31250.0, 1: 15625.0, 2: 7812.5}.get(nm) or 2 * freq(r, chip * 3)
+            ay[6] = max(1, min(31, int(round(clk / (16 * rate)))))
+            ay[7] = mix
+            chips[chip].append(ay)
+    a, rate = digi2ay.render_regs(chips[0]); b, _ = digi2ay.render_regs(chips[1])
+    return (a + b) / 2, rate
+
+
 # ---------------------------------------------------------------- what goes where
+sam = lambda n, name, loop=False: ('SAM', '%02d %s' % (n, name), n, loop)
 c64 = lambda n, name: ('C64', 'sfx_%d_%s' % (n, name), os.path.join(C64, 'sfx_%d_%s.wav' % (n, name)))
 vic = lambda n, name: ('VIC', '%02d_%s' % (n, name), os.path.join(VIC, '%02d_%s_ay.wav' % (n, name)))
 spk = lambda n, name: ('SPK', '%02d_%s' % (n, name), os.path.join(PC, 'speaker', '%02d_%s.wav' % (n, name)))
@@ -106,12 +144,12 @@ ref = lambda n, name: os.path.join(PC, 'digi', '%02d_%s.wav' % (n, name))
 # (key, event, note, reference sample or None, candidates)
 EFFECTS = [
     ('step', 'Шаг', 'бег, торможение, крадущийся шаг, приземление после прыжка', ref(23, 'footstep'),
-     [c64(22, 'footstep'), vic(1, 'footstep'), p4(1, 'STEP'), spk(23, 'footstep')]),
+     [c64(22, 'footstep'), vic(1, 'footstep'), p4(1, 'STEP'), spk(23, 'footstep'), sam(5, 'шаг, справа'), sam(6, 'шаг, слева')]),
     ('bump', 'Упор в стену', '', ref(8, 'bumped'),
      [c64(23, 'smack_wall'), p4(4, 'WALL BUMP'), spk(8, 'bumped')]),
     ('grab', 'Зацеп за край', '', ref(9, 'grab'), [spk(9, 'grab')]),
     ('soft_land', 'Мягкое приземление', 'упал на один этаж', ref(17, 'soft_land'),
-     [spk(17, 'soft_land'), c64(24, 'splat')]),
+     [spk(17, 'soft_land'), c64(24, 'splat'), sam(11, 'приземление')]),
     ('hard_land', 'Жёсткое приземление', 'два этажа, минус жизнь', ref(16, 'medium_land'),
      [c64(24, 'splat'), spk(16, 'medium_land'), p4(17, 'DAMAGE')]),
     ('scream', 'Крик при падении', 'падение уже смертельное; тоновых вариантов ни в одном пакете нет', ref(1, 'falling'), []),
@@ -129,13 +167,13 @@ EFFECTS = [
     ('guard_hurt', 'Стражник ранен', '', ref(12, 'guard_hurt'),
      [p4(11, 'FIGHT ENEMY HIT'), spk(12, 'guard_hurt'), vic(8, 'sword_hit')]),
     ('button', 'Кнопка нажата', '', ref(3, 'button_pressed'),
-     [c64(25, 'pressure_plate'), vic(5, 'pressure_plate'), p4(5, 'FLOOR SWITCH'), spk(3, 'button_pressed')]),
+     [c64(25, 'pressure_plate'), vic(5, 'pressure_plate'), p4(5, 'FLOOR SWITCH'), spk(3, 'button_pressed'), sam(13, 'кнопка?')]),
     ('gate_up', 'Решётка поднимается', 'повторяется, пока едет', ref(5, 'gate_opening'),
-     [c64(29, 'gate_raise'), vic(3, 'gate_tick_a'), p4(7, 'DOOR UP'), spk(5, 'gate_opening')]),
+     [c64(29, 'gate_raise'), vic(3, 'gate_tick_a'), p4(7, 'DOOR UP'), spk(5, 'gate_opening'), sam(8, 'решётка вверх', True)]),
     ('gate_down', 'Решётка опускается', 'повторяется, пока едет', ref(4, 'gate_closing'),
-     [c64(30, 'gate_lower'), vic(4, 'gate_tick_b'), p4(8, 'DOOR DOWN'), spk(4, 'gate_closing')]),
+     [c64(30, 'gate_lower'), vic(4, 'gate_tick_b'), p4(8, 'DOOR DOWN'), spk(4, 'gate_closing'), sam(7, 'решётка вниз', True)]),
     ('gate_stop', 'Решётка встала', '', ref(7, 'gate_stop'),
-     [c64(31, 'gate_slam'), spk(7, 'gate_stop'), spk(6, 'gate_closing_fast')]),
+     [c64(31, 'gate_slam'), spk(7, 'gate_stop'), spk(6, 'gate_closing_fast'), sam(9, 'удар решётки')]),
     ('loose', 'Плита шатается / отрывается', '', ref(20, 'loose_shake_1'), [vic(9, 'floor_shake')]),
     ('crash', 'Плита разбилась', '', ref(2, 'tile_crashing'),
      [c64(32, 'loose_floor_crash'), vic(2, 'floor_crash'), vic(6, 'floor_crash_2'), p4(3, 'PLANKS CRASH'), spk(2, 'tile_crashing')]),
@@ -147,12 +185,17 @@ EFFECTS = [
      [c64(38, 'jaws_clash'), vic(13, 'chomper'), p4(14, 'METAL JAWS'), spk(47, 'chomper')]),
     ('chomped', 'Разрублен лезвиями', '', ref(46, 'chomped'), [spk(46, 'chomped'), p4(16, 'IMPALED')]),
     ('exit_open', 'Дверь выхода открывается', '', ref(15, 'leveldoor_sliding'),
-     [c64(29, 'gate_raise'), vic(10, 'level_exit'), spk(15, 'leveldoor_sliding'), p4(7, 'DOOR UP')]),
+     [c64(29, 'gate_raise'), vic(10, 'level_exit'), spk(15, 'leveldoor_sliding'), p4(7, 'DOOR UP'), sam(14, 'дверь выхода', True)]),
     ('exit_shut', 'Дверь выхода закрылась', 'принц ушёл с уровня', ref(14, 'leveldoor_closing'),
-     [c64(28, 'exit_slam'), p4(2, 'LEVEL DOOR CLOSE'), spk(14, 'leveldoor_closing')]),
+     [c64(28, 'exit_slam'), p4(2, 'LEVEL DOOR CLOSE'), spk(14, 'leveldoor_closing'), sam(14, 'дверь выхода', True)]),
     ('skeleton', 'Скелет ожил', 'уровень 3', ref(44, 'skel_alive'), [spk(44, 'skel_alive')]),
     ('mirror', 'Прыжок сквозь зеркало', 'уровень 4', ref(45, 'jump_through_mirror'),
      [c64(37, 'mirror_crack'), spk(45, 'jump_through_mirror')]),
+]
+
+OTHER = [
+    ('sam_unknown', 'SAM: звуки без опознанного события', 'куда их поставить — на ваш слух', None,
+     [sam(2, 'мелодия, в SAM-игре не вызывается'), sam(12, 'периодический звук'), sam(15, 'объект уровня'), sam(16, 'объекты уровня')]),
 ]
 
 JINGLES = [
@@ -161,20 +204,32 @@ JINGLES = [
     ('j_death', 'Гибель', 'сейчас играет авторская мелодия AY', None,
      [p4(21, 'DEATH'), vic(14, 'death'), spk(24, 'death_regular'), spk(28, 'death_in_fight')]),
     ('j_victory', 'Победа над стражником', 'сейчас играет авторская мелодия AY', None,
-     [p4(19, 'SUCCESS'), p4(20, 'SUCCESS 2'), spk(37, 'victory'), vic(16, 'tune_F')]),
+     [p4(19, 'SUCCESS'), p4(20, 'SUCCESS 2'), spk(37, 'victory'), vic(16, 'tune_F'), sam(3, 'победная фанфара')]),
     ('j_potion', 'Зелье выпито', 'малое / большое', None,
-     [spk(33, 'small_potion'), spk(30, 'big_potion')]),
+     [spk(33, 'small_potion'), spk(30, 'big_potion'), sam(17, 'лечебное зелье'), sam(4, 'большое зелье')]),
     ('j_levelend', 'Конец уровня', '', None,
-     [p4(22, 'LEVEL END'), spk(41, 'end_level_music'), vic(17, 'tune_E')]),
+     [p4(22, 'LEVEL END'), spk(41, 'end_level_music'), vic(17, 'tune_E'), sam(3, 'победная фанфара')]),
     ('j_boss', 'Встреча с противником / тенью / Джаффаром', '', None,
      [p4(23, 'BOSS BATTLE'), spk(32, 'shadow_music'), spk(29, 'meet_Jaffar'), spk(43, 'victory_Jaffar')]),
     ('j_time', 'Мало времени / время вышло', '', None,
      [spk(39, 'low_weight'), spk(36, 'out_of_time')]),
+    ('j_float', 'Медленное падение (зелье невесомости)', 'уровень 7', None,
+     [spk(39, 'low_weight'), sam(10, 'зелье медленного падения?')]),
     ('j_title', 'Заглавная тема', 'как возможный фон или для меню', None,
-     [vic(15, 'tune_title'), spk(54, 'intro_music')]),
+     [vic(15, 'tune_title'), spk(54, 'intro_music'), sam(1, 'титульная тема (первая минута)')]),
 ]
 
+# How the game repeats a sound: seconds between starts, how many times (for the "as in the game" button).
+# The game runs about 12.5 animation frames a second; a running step lands every 4th of them.
+REPEAT = {
+    'step': (0.32, 8),
+    'gate_up': (0.64, 5),
+    'gate_down': (0.64, 5),
+    'chomper': (1.28, 3),
+}
+
 SRC_NAMES = {
+    'SAM': 'SAM Coupé → два AY (TurboSound), шесть каналов; в игре будет только на машине с TS',
     'D3': 'сэмпл PC → AY, три канала: два тона по главным частотам + шум (tools/digi2ay.py)',
     'D1': 'сэмпл PC → AY, один канал: тон и/или шум с одной громкостью — может звучать поверх музыки',
     'C64': 'C64 → AY (SID, три голоса сведены в каналы AY)',
@@ -188,11 +243,13 @@ def build():
     p4snd, p4rate = render_plus4()
     cache = {}
     def clip(c):
-        src, label, where = c
+        src, label, where = c[:3]
         key = (src, label)
         if key not in cache:
             if src == 'P4':
                 x, rate = p4snd[where], p4rate
+            elif src == 'SAM':
+                x, rate = render_sam(where)
             else:
                 if not os.path.exists(where):
                     raise SystemExit('missing ' + where)
@@ -202,7 +259,7 @@ def build():
     def rows(table):
         out = []
         for key, name, note, r, cands in table:
-            item = {'key': key, 'name': name, 'note': note, 'cands': []}
+            item = {'key': key, 'name': name, 'note': note, 'cands': [], 'rep': REPEAT.get(key)}
             if r:
                 uri, dur = to_data_uri(*load_wav(r)); item['ref'] = {'uri': uri, 'dur': round(dur, 2)}
             if r:                                   # our own conversion of the reference sample
@@ -213,10 +270,10 @@ def build():
                     item['cands'].append({'src': src, 'label': os.path.splitext(os.path.basename(r))[0], 'uri': uri, 'dur': round(dur, 2)})
             for c in cands:
                 uri, dur = clip(c)
-                item['cands'].append({'src': c[0], 'label': c[1], 'uri': uri, 'dur': round(dur, 2)})
+                item['cands'].append({'src': c[0], 'label': c[1], 'uri': uri, 'dur': round(dur, 2), 'loop': len(c) > 3 and c[3]})
             out.append(item)
         return out
-    data = {'effects': rows(EFFECTS), 'jingles': rows(JINGLES), 'sources': SRC_NAMES}
+    data = {'effects': rows(EFFECTS), 'jingles': rows(JINGLES + OTHER), 'sources': SRC_NAMES}
     html = PAGE.replace('/*DATA*/', json.dumps(data, ensure_ascii=False))
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     open(OUT, 'w', encoding='utf-8', newline='\n').write(html)
@@ -256,6 +313,8 @@ p.lead { color:var(--mute); margin:0 0 14px; max-width:75ch; }
 .c .dur { font-size:12px; color:var(--mute); font-variant-numeric:tabular-nums; }
 button.play { width:32px; height:32px; border-radius:50%; border:1px solid var(--acc); background:var(--card); color:var(--acc); font-size:13px; cursor:pointer; flex:none; }
 button.play.playing { background:var(--acc); color:var(--card); }
+button.play.rep { border-color:var(--acc2); color:var(--acc2); font-size:15px; }
+button.play.rep.playing { background:var(--acc2); color:var(--card); }
 .none { color:var(--mute); font-size:13px; padding:6px 0; }
 .rowfoot { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; margin-top:9px; }
 .rowfoot label { font-size:13px; color:var(--mute); display:flex; align-items:center; gap:6px; }
@@ -272,6 +331,7 @@ button.play.playing { background:var(--acc); color:var(--card); }
 <h1>Prince of Persia (ZX): выбор озвучки для AY</h1>
 <p class="lead">По строке на событие игры. Слева — эталон: оцифрованный звук PC-версии, который сейчас играет сборка с General Sound.
 Дальше — варианты, пригодные для AY, из разобранных пакетов. Нажмите ▶, чтобы послушать, и отметьте галочкой то, что берём.
+Кнопка ↻ есть у звуков, которые в игре повторяются (шаги, решётка, лезвия): она проигрывает звук несколько раз в игровом ритме, новый запуск обрывает предыдущий — как в игре.
 Можно отметить несколько (например, чтобы чередовать) или поставить «без звука». Список выбранного собирается внизу — его достаточно скопировать и прислать.</p>
 <div class="legend" id="legend"></div>
 <p class="lead"><b>D3</b> и <b>D1</b> — наши собственные звуки: эталонный сэмпл разобран по кадрам (50 раз в секунду: громкость, главные частоты, доля и яркость шума) и сыгран заново средствами AY. Это не цифровой звук, а его пересказ чипом.</p>
@@ -303,11 +363,26 @@ const st = k => (state[k] = state[k] || { picks: [], none: false, note: '' });
 
 let audio = null, playingBtn = null;
 function play(uri, btn) {
-  if (audio) { audio.pause(); if (playingBtn) { playingBtn.classList.remove('playing'); playingBtn.textContent = '▶'; } if (playingBtn === btn) { audio = null; playingBtn = null; return; } }
-  audio = new Audio(uri); playingBtn = btn; btn.classList.add('playing'); btn.textContent = '■';
-  audio.onended = () => { btn.classList.remove('playing'); btn.textContent = '▶'; audio = null; playingBtn = null; };
+  const same = playingBtn === btn; stopAll(); if (same) return;
+  audio = new Audio(uri); playingBtn = btn; btn.dataset.sym = '▶'; btn.classList.add('playing'); btn.textContent = '■';
+  audio.onended = () => { if (playingBtn === btn) stopAll(); };
   audio.play();
 }
+// "as in the game": the sound started again and again at the game's pace; a new start cuts the previous one
+let repTimer = null;
+function stopAll() {
+  if (repTimer) { clearInterval(repTimer); repTimer = null; }
+  if (audio) { audio.pause(); audio = null; }
+  if (playingBtn) { playingBtn.classList.remove('playing'); playingBtn.textContent = playingBtn.dataset.sym; playingBtn = null; }
+}
+function playRep(uri, btn, every, times) {
+  const same = playingBtn === btn; stopAll(); if (same) return;
+  playingBtn = btn; btn.classList.add('playing'); btn.textContent = '■';
+  let left = times;
+  const go = () => { if (audio) audio.pause(); if (left-- <= 0) { stopAll(); return; } audio = new Audio(uri); audio.play(); };
+  go(); repTimer = setInterval(go, every * 1000);
+}
+function repBtn(uri, every, times) { const b = el('button', 'play rep', '↻'); b.type = 'button'; b.dataset.sym = '↻'; b.title = 'Как в игре: ' + times + ' раз через ' + every.toFixed(2) + ' с'; b.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); playRep(uri, b, every, times); }); return b; }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function playBtn(uri) { const b = el('button', 'play', '▶'); b.type = 'button'; b.title = 'Прослушать'; b.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); play(uri, b); }); return b; }
 
@@ -317,7 +392,7 @@ function render(list, host) {
     const row = el('div', 'row');
     const head = el('div', 'head'); head.append(el('span', 'ev', it.name)); if (it.note) head.append(el('span', 'note', it.note)); row.append(head);
     const cands = el('div', 'cands');
-    if (it.ref) { const c = el('div', 'c ref'); c.append(playBtn(it.ref.uri), el('span', 'src', 'эталон'), el('span', 'lab', 'PC, сэмпл'), el('span', 'dur', it.ref.dur.toFixed(2) + ' с')); cands.append(c); }
+    if (it.ref) { const c = el('div', 'c ref'); c.append(playBtn(it.ref.uri)); if (it.rep) c.append(repBtn(it.ref.uri, it.rep[0], it.rep[1])); c.append(el('span', 'src', 'эталон'), el('span', 'lab', 'PC, сэмпл'), el('span', 'dur', it.ref.dur.toFixed(2) + ' с')); cands.append(c); }
     if (!it.cands.length) cands.append(el('div', 'none', 'готовых вариантов для AY нет — придётся синтезировать'));
     for (const c of it.cands) {
       const id = c.src + ':' + c.label;
@@ -327,7 +402,10 @@ function render(list, host) {
         if (cb.checked) { if (!s.picks.includes(id)) s.picks.push(id); s.none = false; noneCb.checked = false; } else s.picks = s.picks.filter(x => x !== id);
         chip.classList.toggle('on', cb.checked); upd();
       });
-      chip.append(cb, playBtn(c.uri), el('span', 'src', c.src), el('span', 'lab', c.label), el('span', 'dur', c.dur.toFixed(2) + ' с'));
+      chip.append(cb, playBtn(c.uri));
+      if (c.loop) chip.append(repBtn(c.uri, c.dur, 3));            // a looped sound: three turns end to end
+      else if (it.rep) chip.append(repBtn(c.uri, it.rep[0], it.rep[1]));
+      chip.append(el('span', 'src', c.src), el('span', 'lab', c.label), el('span', 'dur', c.dur.toFixed(2) + ' с'));
       cands.append(chip);
     }
     row.append(cands);
