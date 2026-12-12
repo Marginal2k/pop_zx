@@ -1083,7 +1083,9 @@ GOSWORD LD      B,4
         CALL    SAVE
         LD      B,1
         CALL    LOOP
-                                ; (the author's big-potion tune was started here; SFXPOT plays the chosen one)
+        LD      HL,50678+6      ; taking the sword: the author's tune
+        LD      A,50
+        CALL    IMUSIC
         CALL    FLSH
         LD      B,8
         CALL    LOOP
@@ -1133,7 +1135,9 @@ GOSWORD LD      B,4
         CALL    SAVE
         LD      B,1
         CALL    LOOP
-                                ; (the author's big-potion tune was started here; SFXPOT plays the chosen one)
+        LD      HL,50678+6      ; taking the sword: the author's tune
+        LD      A,50
+        CALL    IMUSIC
         CALL    FLSH
         LD      B,8
         CALL    LOOP
