@@ -1,0 +1,11 @@
+# Jingles for the AY (the owner's choice, res/sfx/ay/choice.txt): name, source, volume change
+#   p4:N       Plus/4 tune N (two voices), res/sfx/ay/plus4_frames.csv
+#   spk:file   PC speaker tune (one voice), res/sfx/ay/
+# They play on their own layer under the effects, on any machine (with or without General Sound).
+START,p4:18,0
+LEVEL_END,p4:22,0
+SMALL_POTION,spk:33_small_potion.csv,0
+BIG_POTION,spk:30_big_potion.csv,0
+MEET_JAFFAR,spk:29_meet_Jaffar.csv,0
+VICTORY_JAFFAR,spk:43_victory_Jaffar.csv,0
+WEIGHTLESS,spk:39_low_weight.csv,-3

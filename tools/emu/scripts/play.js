@@ -17,7 +17,8 @@ export async function run(zx, q) {
     else if (c === 'D') zx.keyDown(a);
     else if (c === 'U') zx.keyUp(a);
     else if (c === 'C') { for (const ch of a) { zx.keyDown('CAPS'); F(2); zx.keyDown(ch); F(6); zx.keyUp(ch); zx.keyUp('CAPS'); F(6); } }
-    else if (c === 'J') zx.setRegisters({ pc: parseInt(a, 16) });   // jump (used to force a level exit)
+    else if (c === 'J') zx.setRegisters({ pc: parseInt(a, 16) });
+    else if (c === 'P') { const [ad, v] = a.split(':'); zx.poke(parseInt(ad, 16), parseInt(v, 16)); }   // P<hexaddr>:<hexvalue>   // jump (used to force a level exit)
     else if (c === 'M') { const [bank, off, len] = a.split(':').map(Number); (res.mem = res.mem || []).push(Array.from(zx.peekBank(bank).slice(off, off + len))); }   // M<bank>:<offset>:<length> dump of a 128K bank
     else if (c === 'T') { for (const ch of a) { zx.keyDown(ch); F(6); zx.keyUp(ch); F(6); } }
   }

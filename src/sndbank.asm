@@ -7,12 +7,14 @@
 ;
 ; The kernel's interrupt routine (MUSIC) pages this bank in and executes the
 ; three bytes at AMUS. The game keeps "CALL SNDTICK" there (snd.asm, SNDON).
-; SNDTICK plays one frame of the current jingle, if any, then one frame of the
-; current AY effect on top of it.
+; SNDTICK plays, in this order, one frame of: the author's jingle, our jingle,
+; and up to three effects - one per AY channel (footsteps C, gates A, the rest B),
+; each written over what the layers below put on its channel. An effect that
+; needs the whole chip silences the other two while it lasts.
 ;
-; An effect is requested by writing its number to SNDREQ (a spare byte in the
-; kernel, visible from any page); SFX in snd.asm does that when there is no
-; General Sound card. Format of the effects: tools/aybank.py.
+; Requests come through 5 spare bytes of the kernel, visible from any page:
+; SNDREQ+0..3 effect numbers (SFX in snd.asm, when there is no General Sound),
+; SNDREQ+4 a jingle number (JINGLE). Format of the data: tools/aybank.py.
 ;==============================================================================
 
         INCLUDE "kernel_api.inc"
@@ -22,124 +24,127 @@ MUSLEN  EQU     11244           ; the original block (the file is padded to whol
         ORG     #C000
         INCBIN  "music.bin",0,MUSLEN
 
-SNDTICK LD      HL,(JTUNE)      ; the jingle: its "play one frame" routine, or 0
+SNDTICK LD      HL,(JTUNE)      ; the author's jingle: its "play one frame" routine, or 0
         LD      A,H
         OR      L
         CALL    NZ,JPHL
-        LD      HL,SNDREQ       ; a new effect asked for?
+        LD      HL,SNDREQ+4     ; one of our jingles asked for?
         LD      A,(HL)
         OR      A
-        JR      Z,TK1
+        JR      Z,TK0
         LD      (HL),0
-        ADD     A,A
-        LD      L,A
-        LD      H,0
-        LD      DE,AYSFX_TAB-2
-        ADD     HL,DE
-        LD      E,(HL)
-        INC     HL
-        LD      D,(HL)
-        LD      A,D
-        OR      E
-        JR      Z,TK1           ; this effect has no AY version
-        PUSH    DE
-        CALL    SFXOFF          ; cut the one that is playing
+        LD      DE,AYJNG_TAB-2
+        CALL    TABLE
+        LD      IX,SLJ
+        CALL    SLSTART
+TK0     LD      HL,SNDREQ       ; effects asked for (up to 4 a frame)
+        LD      B,4
+TKR     LD      A,(HL)
+        OR      A
+        JR      Z,TKR1
+        LD      (HL),0
+        PUSH    HL
+        PUSH    BC
+        CALL    FXSTART
+        POP     BC
         POP     HL
-        LD      DE,OWNMIX
-        LD      BC,4
-        LDIR                    ; header: OWNMIX, 0, OWNREG
-        LD      (SFXPTR),HL
-        XOR     A
-        LD      (SFXWAIT),A
-TK1     LD      HL,(SFXPTR)
+TKR1    INC     HL
+        DJNZ    TKR
+        LD      IX,SLJ          ; one frame of every layer, the jingle first: effects sound over it
+        CALL    SLRUN
+        LD      IX,SL0
+        CALL    SLRUN
+        LD      IX,SL1
+        CALL    SLRUN
+        LD      IX,SL2
+; SLRUN: one frame of the layer IX
+SLRUN   LD      L,(IX+0)
+        LD      H,(IX+1)
         LD      A,H
         OR      L
-        RET     Z               ; no effect
-        LD      A,(SFXWAIT)
+        RET     Z               ; nothing plays here
+        LD      A,(IX+2)
         OR      A
-        JR      Z,TK2
-        DEC     A               ; a frame without changes
-        LD      (SFXWAIT),A
-        JR      TKOUT
-TK2     LD      A,(HL)
+        JR      Z,SR2
+        DEC     (IX+2)          ; a frame without changes
+        JR      SROUT
+SR2     LD      A,(HL)
         INC     HL
         CP      #7F
-        JR      NZ,TK3
-        LD      HL,0            ; end of the effect
-        LD      (SFXPTR),HL
-        JR      SFXOFF
-TK3     BIT     7,A
-        JR      Z,TK4
+        JR      Z,SLSTOP        ; end
+        BIT     7,A
+        JR      Z,SR4
         AND     #7F             ; this frame and A more: nothing changes
-        LD      (SFXWAIT),A
-        LD      (SFXPTR),HL
-        JR      TKOUT
-TK4     LD      C,A             ; bits 0..5: R8..R13 follow; bit 6: a mask for R0..R7 follows
+        LD      (IX+2),A
+        JR      SR6
+SR4     LD      C,A             ; bits 0..5: R8..R13 follow; bit 6: a mask for R0..R7 follows
         XOR     A
         BIT     6,C
-        JR      Z,TK5
+        JR      Z,SR5
         LD      A,(HL)
         INC     HL
-TK5     LD      DE,SFXREG
+SR5     PUSH    HL              ; (the data pointer)
+        PUSH    IX
+        POP     HL
+        LD      DE,6
+        ADD     HL,DE
+        EX      DE,HL           ; DE -> the layer's registers
+        POP     HL
         CALL    TKM8            ; R0..R7
         LD      A,C
         AND     #3F
         CALL    TKM8            ; R8..R13
-        LD      (SFXPTR),HL
-
-; Write the effect's registers to the chip - all of them, every frame: the jingle
-; player has just written its own.
-TKOUT   LD      HL,SFXREG
-        LD      DE,(OWNREG)     ; bit n = register n belongs to the effect
+SR6     LD      (IX+0),L
+        LD      (IX+1),H
+; Write the layer's registers to the chip - all of them, every frame: the layers
+; below have just written theirs.
+SROUT   PUSH    IX
+        POP     HL
+        LD      DE,6
+        ADD     HL,DE
+        LD      E,(IX+4)        ; bit n = register n belongs to this layer
+        LD      D,(IX+5)
         XOR     A               ; register number
-TKO1    SRL     D
+SRO1    SRL     D
         RR      E
-        JR      NC,TKO3
+        JR      NC,SRO3
         LD      BC,#FFFD
         OUT     (C),A
         CP      7
-        JR      NZ,TKO2
+        JR      NZ,SRO2
         PUSH    AF              ; mixer: leave the bits of the channels that are not ours
         IN      A,(C)
         LD      B,A
-        LD      A,(OWNMIX)
+        LD      A,(IX+3)
         CPL
         AND     B
         LD      B,A
-        LD      A,(OWNMIX)
+        LD      A,(IX+3)
         AND     (HL)
         OR      B
         LD      B,#BF
         OUT     (C),A
         POP     AF
-        JR      TKO3
-TKO2    LD      B,#BF
+        JR      SRO3
+SRO2    LD      B,#BF
         PUSH    AF
         LD      A,(HL)
         OUT     (C),A
         POP     AF
-TKO3    INC     HL
+SRO3    INC     HL
         INC     A
         CP      14
-        JR      NZ,TKO1
+        JR      NZ,SRO1
         RET
 
-; A = mask, bit 0 first; (HL) = values of the set bits; DE -> 8 shadow registers
-TKM8    LD      B,8
-TKM1    RRA
-        JR      NC,TKM2
-        PUSH    AF
-        LD      A,(HL)
-        LD      (DE),A
-        INC     HL
-        POP     AF
-TKM2    INC     DE
-        DJNZ    TKM1
-        RET
-
-; Silence the channels of the effect
-SFXOFF  LD      A,(OWNREG+1)    ; bits 0..2 = R8..R10
-        LD      E,A
+; SLSTOP: end what plays in the layer IX and silence its channels
+SLSTOP  LD      A,(IX+0)
+        OR      (IX+1)
+        RET     Z
+        XOR     A
+        LD      (IX+0),A
+        LD      (IX+1),A
+        LD      E,(IX+5)        ; bits 0..2 = R8..R10
         LD      A,8
         LD      D,0
 SO1     RR      E
@@ -153,15 +158,86 @@ SO2     INC     A
         JR      NZ,SO1
         RET
 
+; SLSTART: HL -> effect (header + frames); start it in the layer IX
+SLSTART PUSH    HL
+        CALL    SLSTOP
+        POP     HL
+        LD      A,(HL)
+        LD      (IX+3),A        ; mixer bits it owns
+        INC     HL
+        INC     HL
+        LD      A,(HL)
+        LD      (IX+4),A        ; registers it owns
+        INC     HL
+        LD      A,(HL)
+        LD      (IX+5),A
+        INC     HL
+        LD      (IX+0),L
+        LD      (IX+1),H
+        LD      (IX+2),0
+        RET
+
+; FXSTART: start effect A. One-channel effects go to the layer of their channel;
+; an effect that takes the whole chip stops the other two and uses layer 0.
+FXSTART LD      DE,AYSFX_TAB-2
+        CALL    TABLE
+        RET     Z               ; this effect has no AY version
+        INC     HL
+        LD      A,(HL)          ; 0..2 = channel, 3 = whole chip
+        DEC     HL
+        LD      IX,SL0
+        CP      3
+        JR      NZ,FX1
+        PUSH    HL
+        LD      IX,SL1
+        CALL    SLSTOP
+        LD      IX,SL2
+        CALL    SLSTOP
+        POP     HL
+        LD      IX,SL0
+        JR      SLSTART
+FX1     OR      A
+        JR      Z,SLSTART
+        LD      IX,SL1
+        DEC     A
+        JR      Z,SLSTART
+        LD      IX,SL2
+        JR      SLSTART
+
+; TABLE: A = number (1..), DE = table - 2  ->  HL = entry, Z if it is 0
+TABLE   ADD     A,A
+        LD      L,A
+        LD      H,0
+        ADD     HL,DE
+        LD      A,(HL)
+        INC     HL
+        LD      H,(HL)
+        LD      L,A
+        OR      H
+        RET
+
+; A = mask, bit 0 first; (HL) = values of the set bits; DE -> 8 registers
+TKM8    LD      B,8
+TKM1    RRA
+        JR      NC,TKM2
+        PUSH    AF
+        LD      A,(HL)
+        LD      (DE),A
+        INC     HL
+        POP     AF
+TKM2    INC     DE
+        DJNZ    TKM1
+        RET
+
 JPHL    JP      (HL)
 
-JTUNE   DEFW    0               ; jingle "play" routine (set by IMUSIC in the game), 0 = none
-SFXPTR  DEFW    0               ; next frame of the effect, 0 = none
-SFXWAIT DEFB    0
-OWNMIX  DEFB    0               ; header of the effect: mixer bits it owns,
-        DEFB    0
-OWNREG  DEFW    0               ; registers it owns
-SFXREG  DEFS    16,0            ; the effect's registers
+JTUNE   DEFW    0               ; the author's jingle "play" routine (IMUSIC in the game), 0 = none
+; A layer: +0 next frame (0 = idle), +2 frames to wait, +3 mixer bits owned,
+;          +4 registers owned (word), +6 its 14 registers (+2 spare)
+SLJ     DEFS    22,0            ; our jingle
+SL0     DEFS    22,0            ; effects on channel A, or one that takes the whole chip
+SL1     DEFS    22,0            ; effects on channel B
+SL2     DEFS    22,0            ; effects on channel C
 
         INCLUDE "ay_sfx.inc"    ; AYSFX_TAB and the effects (build.py, tools/aybank.py)
 

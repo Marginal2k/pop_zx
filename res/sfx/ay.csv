@@ -4,32 +4,34 @@
 #   d3[:file.u8]   the same on three channels: two tones + noise
 #   p4:N           Plus/4 sound N (res/sfx/ay/plus4_frames.csv)
 #   psg:file       an AY register log (res/sfx/ay/)
+# third column: the AY channel of a one-channel effect - footsteps C, gates and doors A, the rest B
+# (so that a step, a gate and something else can sound together); three-channel effects take the whole chip.
 # Effects not listed here are silent on the AY.
-FOOTSTEP,d1
-BUMPED,p4:4
-GRAB,d1
-SOFT_LAND,d1
-MEDIUM_LAND,d1
-FALLING,d3
-FELL_TO_DEATH,d1
-DRINK,d1
-DRAW_SWORD,d1
-SWORD_MOVING,d1
-SWORD_VS_SWORD,psg:sfx_34_sword_clash.psg
-KID_HURT,psg:sfx_24_splat.psg
-GUARD_HURT,d1
-BUTTON_PRESSED,d3
-GATE_OPENING,d3
-GATE_CLOSING,d1
-GATE_STOP,d1
-LOOSE_SHAKE_1,d1
-LOOSE_SHAKE_3,d1:loose_shake_1.u8
-TILE_CRASHING,d1
-SPIKES,psg:sfx_26_spikes.psg
-SPIKED,d1
-CHOMPER,d1
-CHOMPED,d3
-LEVELDOOR_SLIDING,d1
-LEVELDOOR_CLOSING,d1
-SKEL_ALIVE,d1
-JUMP_THROUGH_MIRROR,d3
+FOOTSTEP,d1,C
+BUMPED,p4:4,B
+GRAB,d1,B
+SOFT_LAND,d1,B
+MEDIUM_LAND,d1,B
+FALLING,d3,B
+FELL_TO_DEATH,d1,B
+DRINK,d1,B
+DRAW_SWORD,d1,B
+SWORD_MOVING,d1,B
+SWORD_VS_SWORD,psg:sfx_34_sword_clash.psg,B
+KID_HURT,psg:sfx_24_splat.psg,B
+GUARD_HURT,d1,B
+BUTTON_PRESSED,d3,B
+GATE_OPENING,d3,B
+GATE_CLOSING,d1,A
+GATE_STOP,d1,A
+LOOSE_SHAKE_1,d1,B
+LOOSE_SHAKE_3,d1:loose_shake_1.u8,B
+TILE_CRASHING,d1,B
+SPIKES,psg:sfx_26_spikes.psg,B
+SPIKED,d1,B
+CHOMPER,d1,B
+CHOMPED,d3,B
+LEVELDOOR_SLIDING,d1,A
+LEVELDOOR_CLOSING,d1,A
+SKEL_ALIVE,d1,B
+JUMP_THROUGH_MIRROR,d3,B

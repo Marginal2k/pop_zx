@@ -81,7 +81,8 @@ MAKEMAN SET     0,(IY+55)
 MFLAG   DEFB    0
 AMOVE   DEFW    0
     IF LVL > 2
-MMAN    SET     0,(IY+55)
+MMAN    CALL    JMEET
+        SET     0,(IY+55)
         SET     1,(IY+55)
         SET     7,(IY+55)
         PUSH    DE
@@ -601,7 +602,7 @@ INIT    LD      A,(BEGLIV1)
         CALL    49152
         LD      HL,0
         LD      (JTUNE),HL      ; no jingle
-        CALL    SNDON
+        CALL    SNDINIT
         EI
         LD      A,23
         CALL    SETPAGE

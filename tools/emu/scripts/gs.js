@@ -38,6 +38,7 @@ export async function run(zx, q) {
     else if (c === 'U') zx.keyUp(a);
     else if (c === 'C') { for (const ch of a) { zx.keyDown('CAPS'); F(2); zx.keyDown(ch); F(6); zx.keyUp(ch); zx.keyUp('CAPS'); F(6); } }
     else if (c === 'J') zx.setRegisters({ pc: parseInt(a, 16) });
+    else if (c === 'P') { const [ad, v] = a.split(':'); zx.poke(parseInt(ad, 16), parseInt(v, 16)); }   // P<hexaddr>:<hexvalue>
   }
   res.plays = plays; res.cmds = cmds; res.ayWrites = ayWrites; res.ayAudibleFrames = ayAudible; res.ayBursts = ayLog.map(x => x[0] + '+' + (x[1] - x[0] + 1)).slice(0, 60); res.framesWithDacChange = dacFrames;
   await zx.report(res, 'result', q.get('name') || 'gs');

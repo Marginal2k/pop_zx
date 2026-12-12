@@ -13,7 +13,19 @@ SFX     PUSH    BC
         LD      A,B
         POP     BC
         JR      NZ,SFXGS
-        LD      (SNDREQ),A      ; no card: the AY effect player picks it up on the next frame
+        PUSH    HL              ; no card: leave the number for the AY player (sndbank.asm),
+        PUSH    BC              ; in the first free of its four request bytes
+        LD      HL,SNDREQ
+        LD      B,4
+SFXQ    INC     (HL)
+        DEC     (HL)
+        JR      Z,SFXQ1
+        INC     HL
+        DJNZ    SFXQ
+        DEC     HL              ; all taken: the last one gives way
+SFXQ1   LD      (HL),A
+        POP     BC
+        POP     HL
         RET
 SFXGS   OUT     (GSDAT),A       ; General Sound: sample handle, then "play effect"
         LD      A,#39
@@ -187,12 +199,113 @@ SNDON   PUSH    AF
         RET
 SNDOFF  PUSH    AF
         PUSH    HL
+        PUSH    BC
         XOR     A
         LD      (AMUS),A
         LD      H,A
         LD      L,A
         LD      (AMUS+1),HL
-        LD      (SNDREQ),A
+        LD      HL,SNDREQ
+        LD      B,5
+SNDO1   LD      (HL),A
+        INC     HL
+        DJNZ    SNDO1
+        LD      A,8             ; nobody will finish the notes that are sounding: silence the chip
+SNDO2   LD      BC,#FFFD
+        OUT     (C),A
+        LD      B,#BF
+        LD      L,0
+        OUT     (C),L
+        INC     A
+        CP      11
+        JR      NZ,SNDO2
+        POP     BC
         POP     HL
+        POP     AF
+        RET
+
+; JINGLE: play jingle A (J_xxx) on the AY. Keeps everything but AF.
+JINGLE  LD      (SNDREQ+4),A
+        RET
+
+; SNDINIT: called when a level (re)starts. The "prince appears" jingle plays only
+; the first time, not after every death.
+SNDINIT CALL    SNDON
+    IF LVL != 13
+        LD      A,(JFIRST)
+        OR      A
+        RET     Z
+        XOR     A
+        LD      (JFIRST),A
+        LD      A,J_START
+        JR      JINGLE
+JFIRST  DEFB    1
+    ELSE
+        RET                     ; level 13 is the second half of level 12
+    ENDIF
+
+; JWAIT: wait until our jingle has finished (any key cuts the wait short)
+JWAIT   PUSH    AF
+        PUSH    BC
+        PUSH    DE
+        PUSH    HL
+JWAIT1  HALT
+        CALL    INJOY
+        CP      #FF
+        JR      NZ,JWAIT2
+        LD      A,(SNDREQ+4)    ; asked for, not yet started
+        OR      A
+        JR      NZ,JWAIT1
+        LD      A,(PAGE)
+        LD      B,A
+        LD      A,20
+        CALL    SETPAGE
+        LD      HL,(JNGPTR)
+        LD      A,B
+        CALL    SETPAGE
+        LD      A,H
+        OR      L
+        JR      NZ,JWAIT1
+JWAIT2  POP     HL
+        POP     DE
+        POP     BC
+        POP     AF
+        RET
+
+; A potion is being drunk: the gulp, and the tune of a small or a big potion
+; (the game has just set bit 4 of (IY+55) for a big one).
+SFXPOT  PUSH    AF
+        LD      A,J_SMALL_POTION
+        BIT     4,(IY+55)
+        JR      Z,SFXPO1
+        LD      A,J_BIG_POTION
+SFXPO1  CALL    JINGLE
+        LD      A,SFX_DRINK
+        JP      SFXK
+
+; Jingles on events; all keep AF
+JLVEND  PUSH    AF              ; the prince walks into the exit
+    IF LVL != 12
+        LD      A,J_LEVEL_END
+        CALL    JINGLE
+    ENDIF
+        POP     AF
+        RET
+JMEET   PUSH    AF              ; an enemy comes into play: on level 13 it is Jaffar (once)
+    IF LVL == 13
+        LD      A,(JMET)
+        OR      A
+        JR      NZ,JMEET1
+        INC     A
+        LD      (JMET),A
+        LD      A,J_MEET_JAFFAR
+        CALL    JINGLE
+    ENDIF
+JMEET1  POP     AF
+        RET
+JMET    DEFB    0
+JFLOAT  PUSH    AF              ; the slow fall of level 7
+        LD      A,J_WEIGHTLESS
+        CALL    JINGLE
         POP     AF
         RET

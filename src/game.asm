@@ -765,7 +765,8 @@ FALL1   CALL    INCDE
         CALL    LOOP
         RET
     IF LVL == 7 || LVL == 13
-DOFLY   XOR     A
+DOFLY   CALL    JFLOAT
+        XOR     A
         LD      (MFLAG),A
         LD      A,0
         LD      (LEV),A
@@ -999,7 +1000,7 @@ NOFLIP  LD      A,(ALLIV)
         LD      (ALLIV),A
         LD      (LIVES),A
         SET     4,(IY+55)
-GODRINK CALL    SFXDRNK
+GODRINK CALL    SFXPOT
         LD      B,3
         LD      IX,DRIN
         CALL    LOOP
@@ -1068,9 +1069,7 @@ NOFLIP1 LD      A,(ALLIV)
 P_W     CALL    PUTKLIV
         BIT     4,(IY+55)
         JP      Z,WAIT
-        LD      HL,50678+6
-        LD      A,50
-        CALL    IMUSIC
+                                ; (the author's big-potion tune was started here; SFXPOT plays the chosen one)
         RES     4,(IY+55)
         JP      WAIT
     IF LVL < 7
@@ -1084,9 +1083,7 @@ GOSWORD LD      B,4
         CALL    SAVE
         LD      B,1
         CALL    LOOP
-        LD      HL,50678+6
-        LD      A,50
-        CALL    IMUSIC
+                                ; (the author's big-potion tune was started here; SFXPOT plays the chosen one)
         CALL    FLSH
         LD      B,8
         CALL    LOOP
@@ -1136,9 +1133,7 @@ GOSWORD LD      B,4
         CALL    SAVE
         LD      B,1
         CALL    LOOP
-        LD      HL,50678+6
-        LD      A,50
-        CALL    IMUSIC
+                                ; (the author's big-potion tune was started here; SFXPOT plays the chosen one)
         CALL    FLSH
         LD      B,8
         CALL    LOOP
@@ -1346,7 +1341,8 @@ RPAR1   SET     3,(IY+55)
         LD      B,152
         CALL    PUTMAN
         JP      BATTLE
-GOEXIT  LD      A,B
+GOEXIT  CALL    JLVEND
+        LD      A,B
         INC     A
         LD      (POS),A
         XOR     A
@@ -1366,15 +1362,16 @@ GOEXIT  LD      A,B
         LD      B,5
         CALL    LOOP
         LD      DE,0
-        LD      B,50
-        IM      1
+        LD      B,50            ; (IM 1 was here; it is now after the level-end jingle, see SNDOFF below)
 WEXIT   PUSH    BC
         LD      B,1
         CALL    PUTMAN
         POP     BC
         DJNZ    WEXIT
         CALL    SFXDCLS
+        CALL    JWAIT           ; let the level-end jingle finish (any key skips)
         CALL    SNDOFF          ; the next program may put something else into the sound bank
+        IM      1
     IF LVL < 12
 REXIT   LD      A,CURLEV
     ENDIF
@@ -2290,9 +2287,14 @@ EBLKED  CALL    SFXCLSH
         LD      HL,TBLKED
         JP      DO
 EDEAD   SET     1,(IY+55)
+    IF LVL == 13
+        LD      A,J_VICTORY_JAFFAR
+        CALL    JINGLE
+    ELSE
         LD      HL,52274+6
         LD      A,50
         CALL    IMUSIC
+    ENDIF
         LD      HL,TDEAD
     IF LVL > 12
         LD      A,CURLEV
