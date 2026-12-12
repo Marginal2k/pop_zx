@@ -428,13 +428,13 @@ def main():
     ts = lambda n: (n // 16) << 8 | n % 16
     trd.put('boot', 'B', len(prog), len(prog), ts(MONO_START), body, catalog=False)
     trd.put('diskio', 'C', bsym['DISKIO'], blen, ts(MAP_BASE), bbin[:blen], BOOT_SECTORS, catalog=False)
-    # The catalogue shows the monoblock: "boot" covers the first 255 sectors (TR-DOS loads
-    # only the BASIC part of it), the rest goes on in boot.0, boot.1, ... right behind it.
+    # The catalogue shows the monoblock: "Prince" covers the first 255 sectors (TR-DOS loads
+    # only the BASIC part of it), the rest goes on in Prince.0, Prince.1, ... right behind it.
     total = sector - MONO_START
-    trd.files.append(('boot', 'B', len(prog), len(prog), min(total, 255), ts(MONO_START)))
+    trd.files.append(('Prince', 'B', len(prog), len(prog), min(total, 255), ts(MONO_START)))
     for i, first in enumerate(range(255, total, 255)):
         n = min(255, total - first)
-        trd.files.append(('boot', str(i), 0, (n * 256) & 0xFFFF, n, ts(MONO_START + first)))
+        trd.files.append(('Prince', str(i), 0, (n * 256) & 0xFFFF, n, ts(MONO_START + first)))
 
     img = trd.finish('PRINCE')
     open(IMAGE, 'wb').write(img)
