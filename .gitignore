@@ -8,3 +8,4 @@ tools/bin/
 sound_src/
 sound_stand/
 tests/plusd/out/
+tests/opus/out/
