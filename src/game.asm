@@ -1374,6 +1374,7 @@ WEXIT   PUSH    BC
         POP     BC
         DJNZ    WEXIT
         CALL    SFXDCLS
+        CALL    SNDOFF          ; the next program may put something else into the sound bank
     IF LVL < 12
 REXIT   LD      A,CURLEV
     ENDIF
@@ -1629,12 +1630,10 @@ PRET    LD      HL,TIME
         LD      A,20
         CALL    SETPAGE
         CALL    49152
+        LD      HL,0
+        LD      (JTUNE),HL      ; the jingle is over
         POP     AF
         CALL    SETPAGE
-        XOR     A
-        LD      (AMUS),A
-        LD      HL,0
-        LD      (AMUS+1),HL
 NOMUS   LD      A,(LIVES)
         CP      1
         JR      NZ,NFLASH1
@@ -2498,6 +2497,7 @@ DELFLIP LD      HL,#4000
         INCLUDE "disk.inc"
         INCLUDE "snd.inc"
         INCLUDE "sfx_ids.inc"
+        INCLUDE "snd_bank.inc"
         INCLUDE "game_part.asm"
         INCLUDE "snd.asm"
     IF LVL < 2

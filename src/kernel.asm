@@ -1357,7 +1357,7 @@ PWAIT   CALL    INJOY
 STL     DEFS    18,#FF
 STIM    DEFB    0
 STPOS   DEFB    0
-        DEFS    5,0
+SNDREQ  DEFS    5,0             ; spare bytes; the first is the AY effect request (sndbank.asm)
 STPUT   LD      HL,STL
         LD      A,(TIME)
         LD      (STIM),A

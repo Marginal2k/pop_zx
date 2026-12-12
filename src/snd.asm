@@ -4,15 +4,18 @@
 ;==============================================================================
 
 ; SFX: play effect A (SFX_xxx). Keeps BC DE HL IX IY; AF is lost.
-; Nothing happens when no sound device was found at boot.
+; With a General Sound card the sample is played there, otherwise the AY version
+; (sndbank.asm) is asked for.
 SFX     PUSH    BC
         LD      B,A
         LD      A,(SND_DEV)
         OR      A
         LD      A,B
         POP     BC
-        RET     Z
-        OUT     (GSDAT),A       ; General Sound: sample handle, then "play effect"
+        JR      NZ,SFXGS
+        LD      (SNDREQ),A      ; no card: the AY effect player picks it up on the next frame
+        RET
+SFXGS   OUT     (GSDAT),A       ; General Sound: sample handle, then "play effect"
         LD      A,#39
         OUT     (GSCOM),A
         PUSH    BC
@@ -169,3 +172,27 @@ SFXBX   POP     HL
         POP     AF
         RET
 LASTBL  DEFB    0
+
+; SNDON: let the kernel's interrupt routine call our per-frame entry in the sound bank.
+; SNDOFF: stop that (before another program or another bank is loaded). Keep everything.
+SNDON   PUSH    AF
+        PUSH    HL
+        DI
+        LD      HL,SNDTICK
+        LD      (AMUS+1),HL
+        LD      A,#CD
+        LD      (AMUS),A
+        POP     HL
+        POP     AF
+        RET
+SNDOFF  PUSH    AF
+        PUSH    HL
+        XOR     A
+        LD      (AMUS),A
+        LD      H,A
+        LD      L,A
+        LD      (AMUS+1),HL
+        LD      (SNDREQ),A
+        POP     HL
+        POP     AF
+        RET

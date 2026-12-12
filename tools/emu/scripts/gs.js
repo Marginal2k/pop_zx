@@ -20,7 +20,11 @@ export async function run(zx, q) {
     return out(port, val);
   };
   let dacFrames = 0, lastLv = null;
-  const F = n => { for (let i = 0; i < n; i++) { sp.runFrame(); const lv = Array.from(sp.gs.ch).join(',') + '|' + Array.from(sp.gs.vol).join(','); if (lastLv !== null && lv !== lastLv) dacFrames++; lastLv = lv; } };
+  // AY: count register writes and the frames in which a channel is audible
+  let ayWrites = 0, ayAudible = 0; const ayw = sp.ay.writeRegister.bind(sp.ay); sp.ay.writeRegister = v => { ayWrites++; return ayw(v); };
+  const ayOn = () => { const r = sp.ay.registers, mix = r[7]; return [0, 1, 2].some(c => (r[8 + c] & 0x1f) && (!(mix & (1 << c)) || !(mix & (8 << c)))); };
+  const ayLog = [];
+  const F = n => { for (let i = 0; i < n; i++) { sp.runFrame(); const lv = Array.from(sp.gs.ch).join(',') + '|' + Array.from(sp.gs.vol).join(','); if (lastLv !== null && lv !== lastLv) dacFrames++; lastLv = lv; if (ayOn()) { ayAudible++; if (!ayLog.length || ayLog[ayLog.length - 1][1] !== sp.totalFrames - 1) ayLog.push([sp.totalFrames, sp.totalFrames]); else ayLog[ayLog.length - 1][1] = sp.totalFrames; } } };
   const res = { shots: [] };
   // boot until the intro has started (PC inside the intro code) or 3000 frames
   let boot = 0; while (boot < 3000) { sp.runFrame(); boot++; const pc = zx.captureRegisters().pc; if (pc >= 0x7d00 && pc < 0x9000 && zx.peek(0x7d15) === 0xf3) break; }
@@ -35,7 +39,7 @@ export async function run(zx, q) {
     else if (c === 'C') { for (const ch of a) { zx.keyDown('CAPS'); F(2); zx.keyDown(ch); F(6); zx.keyUp(ch); zx.keyUp('CAPS'); F(6); } }
     else if (c === 'J') zx.setRegisters({ pc: parseInt(a, 16) });
   }
-  res.plays = plays; res.cmds = cmds; res.framesWithDacChange = dacFrames;
+  res.plays = plays; res.cmds = cmds; res.ayWrites = ayWrites; res.ayAudibleFrames = ayAudible; res.ayBursts = ayLog.map(x => x[0] + '+' + (x[1] - x[0] + 1)).slice(0, 60); res.framesWithDacChange = dacFrames;
   await zx.report(res, 'result', q.get('name') || 'gs');
-  return { bootFrames: res.bootFrames, sndDev: res.sndDev, bytesToGs: res.bytesToGs, cmdsAtBoot: res.cmdsAtBoot, plays: plays.slice(0, 60), framesWithDacChange: dacFrames };
+  return { bootFrames: res.bootFrames, sndDev: res.sndDev, bytesToGs: res.bytesToGs, cmdsAtBoot: res.cmdsAtBoot, plays: plays.slice(0, 60), framesWithDacChange: dacFrames, ayAudibleFrames: ayAudible, ayBursts: ayLog.map(x => x[0] + '+' + (x[1] - x[0] + 1)).slice(0, 40) };
 }

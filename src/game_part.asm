@@ -540,13 +540,12 @@ NDM     POP     BC
 IMUSIC  DI
         PUSH    DE
         LD      (MCOUNT),A
-        LD      A,#CD
-        LD      (AMUS),A
-        LD      (AMUS+1),HL
+        CALL    SNDON
         LD      A,(PAGE)
         PUSH    AF
         LD      A,20
         CALL    SETPAGE
+        LD      (JTUNE),HL      ; the jingle's frame routine: SNDTICK calls it
         LD      DE,6
         OR      A
         SBC     HL,DE
@@ -600,10 +599,10 @@ INIT    LD      A,(BEGLIV1)
         LD      A,20
         CALL    SETPAGE
         CALL    49152
-        XOR     A
-        LD      (AMUS),A
         LD      HL,0
-        LD      (AMUS+1),HL
+        LD      (JTUNE),HL      ; no jingle
+        CALL    SNDON
+        EI
         LD      A,23
         CALL    SETPAGE
         LD      HL,#C000

@@ -162,3 +162,4 @@
         EXPORT  ADOOM
         EXPORT  WALL
         EXPORT  ITEM
+        EXPORT  SNDREQ
