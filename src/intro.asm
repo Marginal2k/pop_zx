@@ -53,7 +53,9 @@
         ASSERT  $ == #7E6E
 
 ;------------------------------------------------------------------------------
-; Titles: 32 characters a line, a zero byte ends the text; room for 127 lines.
+; Titles: 32 characters a line, a zero byte ends the text; room for 128 lines.
+; The 14 empty lines that let the text leave the screen are not stored: TADV
+; feeds them after the last line.
 ; (The scroller pages another bank in at #C000, so the text must stay below.)
         ORG     32735
 TITLES  INCBIN  "intro_titles.bin"
@@ -65,6 +67,9 @@ TITLES  INCBIN  "intro_titles.bin"
         ORG     #9003                   ; titles
         CALL    INTROKEY
         DEFS    2,0
+        ORG     #914F                   ; titles: next line (it was HL=(#9160)+32: LD (#9160),HL)
+        CALL    TADV
+        DEFS    7,0
         ORG     #91E6                   ; pictures (interrupt handler)
         CALL    INTROKEY
         DEFS    2,0
@@ -148,6 +153,29 @@ INTROKEY
         AND     #10
         SUB     1
         RET
+
+; Titles, next line: after the last one come TAILN empty lines, then the zero byte
+TADV    LD      HL,(#9160)
+        LD      DE,32
+        ADD     HL,DE
+        LD      A,(HL)
+        OR      A
+        JR      NZ,TADV1
+        LD      A,(TAILN)
+        DEC     A
+        LD      (TAILN),A
+        JR      NZ,TADV0
+        LD      A,TAILLEN               ; the end; ready for the next time
+        LD      (TAILN),A
+        LD      HL,TBLANK+32
+        JR      TADV1
+TADV0   LD      HL,TBLANK
+TADV1   LD      (#9160),HL
+        RET
+TAILLEN EQU     14+1
+TAILN   DEFB    TAILLEN
+TBLANK  DEFS    32,32
+        DEFB    0
 
 PIC1B   INCBIN  "intro_title.bmp.zx0"
 PIC1A   INCBIN  "intro_title.atr.zx0"

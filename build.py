@@ -208,8 +208,12 @@ def intro_parts():
         open(os.path.join(obj, name + '.bmp.zx0'), 'wb').write(zx0(scr[:6144])[0])
         open(os.path.join(obj, name + '.atr.zx0'), 'wb').write(zx0(scr[6144:])[0])
     out = bytearray()
-    for n, line in enumerate(open(resfile('intro_titles.txt'), encoding='utf-8').read().rstrip('\n').split('\n'), 1):
-        line = line.rstrip()
+    lines = [x.rstrip() for x in open(resfile('intro_titles.txt'), encoding='utf-8').read().split('\n')]
+    while lines and not lines[-1]:      # the empty tail is not stored: the intro adds 14 empty lines itself
+        lines.pop()
+    if len(lines) > 128:
+        die('intro_titles.txt: %d lines of text, the room is for 128' % len(lines))
+    for n, line in enumerate(lines, 1):
         if len(line) > 32:
             die('intro_titles.txt, line %d: longer than 32 characters' % n)
         for ch in line.ljust(32):
