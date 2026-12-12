@@ -120,21 +120,32 @@ def assemble(name, source, org, size, defines=None, extra=()):
     return open(binf, 'rb').read(), symbols(symf)
 
 
-def basic_boot(entry, addr, ts, nsec):
-    """10 RANDOMIZE USR VAL "nnnnn": REM <machine code>
-    The code in the REM reads the driver+loader block (track/sector ts, nsec
-    sectors) to DISKIO and jumps to it. PROG is 23867 with TR-DOS present."""
-    code = bytes([0x21, addr & 255, addr >> 8,         # LD HL,DISKIO
-                  0x11, ts & 255, ts >> 8,             # LD DE,track/sector
+MONO_START = 16                # the monoblock starts at track 1: first the BASIC part (one sector),
+BOOT_SECTORS = 4               # then the driver + loader, then everything else; tables count sectors from MAP_BASE
+MAP_BASE = MONO_START + 1
+
+
+def basic_boot(entry, addr, nsec):
+    """0 RANDOMIZE USR VAL "nnnnn": REM <machine code>
+    One line, number 0, started automatically. The code in the REM reads the driver +
+    loader from the sectors right after the BASIC part (TR-DOS keeps "the sector after
+    the last one read" in #5CF4) and jumps to BOOT with DE = that place. PROG is 23867
+    with TR-DOS present; the stub must end below DISKIO, where the block is read to."""
+    code = bytes([0xED, 0x5B, 0xF4, 0x5C,              # LD DE,(#5CF4)
+                  0xD5,                                # PUSH DE
+                  0x21, addr & 255, addr >> 8,         # LD HL,DISKIO
                   0x01, 0x05, nsec,                    # LD BC,nsec*256+5
                   0xCD, 0x13, 0x3D,                    # CALL #3D13
+                  0xD1,                                # POP DE
                   0xC3, entry & 255, entry >> 8])      # JP BOOT
     assert 0x0D not in code
-    head = bytes([0xF9, 0xC0, 0xB0]) + b'"%05d":' + bytes([0xEA])   # RANDOMIZE USR VAL "n": REM
+    head = bytes([0xF9, 0xC0, 0xB0]) + b'"%05d":' + bytes([0xEA])      # RANDOMIZE USR VAL "n": REM
     usr = 23867 + 4 + len(head % 0)
+    if usr + len(code) > addr:
+        die('the BASIC stub runs into the driver it loads')
     body = head % usr + code + bytes([0x0D])
-    p = struct.pack('>H', 10) + struct.pack('<H', len(body)) + body
-    return p, p + bytes([0x80, 0xAA]) + struct.pack('<H', 10)   # program, file body with autostart line
+    p = struct.pack('>H', 0) + struct.pack('<H', len(body)) + body
+    return p, p + bytes([0x80, 0xAA]) + struct.pack('<H', 0)    # program, file body with autostart line 0
 
 
 class Trd:
@@ -147,7 +158,7 @@ class Trd:
     def sector(ts):
         return (ts >> 8) * 16 + (ts & 255)
 
-    def put(self, name, typ, start, length, ts, data, nsec=None):
+    def put(self, name, typ, start, length, ts, data, nsec=None, catalog=True):
         s = self.sector(ts)
         nsec = nsec or (len(data) + 255) // 256
         if len(data) > nsec * 256:
@@ -159,7 +170,8 @@ class Trd:
                 die('disk map: %s is outside the disk / in the catalogue' % name)
             self.used[k] = name
         self.img[s * 256:s * 256 + len(data)] = data
-        self.files.append((name, typ, start, length, nsec, ts))
+        if catalog:
+            self.files.append((name, typ, start, length, nsec, ts))
 
     def finish(self, label):
         if len(self.files) > 128:
@@ -174,11 +186,38 @@ class Trd:
         self.img[info + 0xE2] = last // 16
         self.img[info + 0xE3] = 0x16                       # 80 tracks, double sided
         self.img[info + 0xE4] = len(self.files)
-        struct.pack_into('<H', self.img, info + 0xE5, 0)   # free sectors: none (keeps TR-DOS from writing)
+        struct.pack_into('<H', self.img, info + 0xE5, 2560 - last)   # free sectors
         self.img[info + 0xE7] = 0x10                       # TR-DOS id
         self.img[info + 0xEA:info + 0xF3] = b' ' * 9
         self.img[info + 0xF5:info + 0xFD] = label.ljust(8)[:8].encode('ascii')
         return bytes(self.img)
+
+
+TITLE_CYR = 'ЮАБЦДЕФГХИЙКЛМНОПЯРСТУЖВЬЫЗШЭЩЧЪ'       # the titles font has these in place of #60..#7F
+
+
+def intro_parts():
+    """what intro.asm includes: its four pictures as ZX0 streams (bitmap, attributes) and the titles text"""
+    obj = os.path.join(OUT, 'obj')
+    for name in ('intro_title', 'intro_story1', 'intro_story2', 'intro_palace'):
+        scr = open(resfile(name + '.scr'), 'rb').read()
+        if len(scr) != 6912:
+            die('%s.scr must be a 6912-byte screen' % name)
+        open(os.path.join(obj, name + '.bmp.zx0'), 'wb').write(zx0(scr[:6144])[0])
+        open(os.path.join(obj, name + '.atr.zx0'), 'wb').write(zx0(scr[6144:])[0])
+    out = bytearray()
+    for n, line in enumerate(open(resfile('intro_titles.txt'), encoding='utf-8').read().rstrip('\n').split('\n'), 1):
+        line = line.rstrip()
+        if len(line) > 32:
+            die('intro_titles.txt, line %d: longer than 32 characters' % n)
+        for ch in line.ljust(32):
+            if ch.upper() in TITLE_CYR:
+                out.append(0x60 + TITLE_CYR.index(ch.upper()))
+            elif 32 <= ord(ch) < 0x60:
+                out.append(ord(ch))
+            else:
+                die('intro_titles.txt, line %d: no such character in the titles font: %r (see gfx/intro_font.png)' % (n, ch))
+    open(os.path.join(obj, 'intro_titles.bin'), 'wb').write(bytes(out) + b'\0')
 
 
 def diskmap():
@@ -248,9 +287,11 @@ def pack(org, data):
     return data, 0, 0
 
 
-def entry(ts, body, delta, ulen, pad, note):
-    return '        DEFB    %2d,%3d,%3d,%d : DEFW %5d : DEFB %3d,0   ; %s' % (
-        ts & 255, ts >> 8, (len(body) + 255) // 256, delta, ulen, pad, note)
+def entry(sector, body, delta, ulen, pad, note):
+    """a table entry; the first word is the sector counted from MAP_BASE - the loader turns it
+    into sector, track once it knows where the monoblock lies"""
+    return '        DEFW    %4d : DEFB %3d,%d : DEFW %5d : DEFB %3d,0   ; %s' % (
+        sector - MAP_BASE, (len(body) + 255) // 256, delta, ulen, pad, note)
 
 
 GS_CHUNK = 62 * 256            # the sample bank is read in pieces of whole sectors to #C000
@@ -280,8 +321,8 @@ def sound_bank(trd, sector):
         part += bytes(-len(part) % 256)            # whole sectors: no use of the driver's sector buffer
         body, delta, pad = pack(0xC000, part)
         ts = (sector // 16) << 8 | sector % 16
-        trd.put('gsfx%d' % (k // GS_CHUNK), 'C', 0xC000, len(body), ts, body)
-        chunks.append(entry(ts, body, delta, len(part), pad, 'chunk %d' % (k // GS_CHUNK)))
+        trd.put('gsfx%d' % (k // GS_CHUNK), 'C', 0xC000, len(body), ts, body, catalog=False)
+        chunks.append(entry(sector, body, delta, len(part), pad, 'chunk %d' % (k // GS_CHUNK)))
         sector += (len(body) + 255) // 256
     chunks.append('        DEFW    0')
     with open(os.path.join(OUT, 'obj', 'gs_bank.inc'), 'w', newline='\n') as f:
@@ -314,7 +355,7 @@ def main():
     print('kernel    %5d bytes, %d exported symbols' % (ksym['KERNEL_END'] - 25000, sum(1 for _ in open(api))))
 
     # 2. the General Sound effects go first on the disk: gsload.asm needs to know where they are
-    sector = sound_bank(trd, 16)
+    sector = sound_bank(trd, MAP_BASE + BOOT_SECTORS)
 
     # the music bank (author's tunes + our AY effect player): the game needs its entry points
     mbin, msym = assemble('music', 'sndbank.asm', 0xC000, 0x4000)
@@ -338,6 +379,8 @@ def main():
             data = mbin[:msym['SNDBANK_END'] - org]
         else:
             size = N[name if name in N and not name.startswith('LEVEL') else 'LEVELPRG'] * 256
+            if name == 'INTRO':
+                intro_parts()
             data, sym = assemble(name.lower(), spec[1], org, size, spec[3])
             if name == 'GSLOAD':
                 if sym['GSLOAD_END'] > org + size:
@@ -364,22 +407,34 @@ def main():
         body, delta, pad = pack(org, data)
         nsec = (len(body) + 255) // 256
         ts = (sector // 16) << 8 | sector % 16
-        trd.put(name.lower(), 'C', org, len(body), ts, body, nsec)
-        table.append(entry(ts, body, delta, ulen, pad, '%2d %-9s %s' % (len(table), name, 'ZX0' if delta else 'stored')))
+        trd.put(name.lower(), 'C', org, len(body), ts, body, nsec, catalog=False)
+        table.append(entry(sector, body, delta, ulen, pad, '%2d %-9s %s' % (len(table), name, 'ZX0' if delta else 'stored')))
         if name in ('LOADING26', 'GSLOAD', 'INTRO') and not delta and ulen % 256:
             die('%s must be packed or a whole number of sectors: the boot loader sits in the sector buffer' % name)
         raw_total += (ulen + 255) // 256
         disk_total += nsec
         sector += nsec
     with open(os.path.join(OUT, 'obj', 'disk_table.inc'), 'w', newline='\n') as f:
-        f.write('; generated by build.py: sector, track, sectors, delta (0 = stored), length, padding\n' + '\n'.join(table) + '\n')
+        f.write('; generated by build.py: sector from the start of the map, sectors, delta (0 = stored), length, padding\n' + '\n'.join(table) + '\n')
 
     # 5. boot: disk driver (with the table) + loader
     bbin, bsym = assemble('boot', 'boot.asm', bsym_org(), 0x400)
     blen = bsym['BOOT_END'] - bsym['DISKIO']
-    prog, body = basic_boot(bsym['BOOT'], bsym['DISKIO'], 0x000A, (blen + 255) // 256)
-    trd.put('boot', 'B', len(prog), len(prog), 0x0009, body)
-    trd.put('diskio', 'C', bsym['DISKIO'], blen, 0x000A, bbin[:blen])
+    if blen > BOOT_SECTORS * 256:
+        die('driver + loader do not fit into BOOT_SECTORS sectors')
+    prog, body = basic_boot(bsym['BOOT'], bsym['DISKIO'], (blen + 255) // 256)
+    if len(body) > 256:
+        die('the BASIC part must fit one sector')
+    ts = lambda n: (n // 16) << 8 | n % 16
+    trd.put('boot', 'B', len(prog), len(prog), ts(MONO_START), body, catalog=False)
+    trd.put('diskio', 'C', bsym['DISKIO'], blen, ts(MAP_BASE), bbin[:blen], BOOT_SECTORS, catalog=False)
+    # The catalogue shows the monoblock: "boot" covers the first 255 sectors (TR-DOS loads
+    # only the BASIC part of it), the rest goes on in boot.0, boot.1, ... right behind it.
+    total = sector - MONO_START
+    trd.files.append(('boot', 'B', len(prog), len(prog), min(total, 255), ts(MONO_START)))
+    for i, first in enumerate(range(255, total, 255)):
+        n = min(255, total - first)
+        trd.files.append(('boot', str(i), 0, (n * 256) & 0xFFFF, n, ts(MONO_START + first)))
 
     img = trd.finish('PRINCE')
     open(IMAGE, 'wb').write(img)

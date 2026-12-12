@@ -12,7 +12,7 @@ are ignored on import). Pixel colours:
     plain graphics    white = ink (1), black = paper (0)
     masked graphics   white = ink, black = solid paper, magenta = transparent
                       (pink = ink that is also marked transparent; rare)
-    loading.png       the 15 Spectrum colours; max 2 per 8x8 cell
+    screens           the 15 Spectrum colours; max 2 per 8x8 cell (loading.png, intro_*.png)
 
 `import --out DIR` writes the changed binaries to another directory, so an
 alternative graphics set can live beside the original:
@@ -33,6 +33,7 @@ WHITE, BLACK, MAGENTA, PINK = (255, 255, 255), (0, 0, 0), (255, 0, 255), (255, 1
 #   mode 'plain': rows of w bytes
 #   mode 'pair' : rows of w (ink, mask) byte pairs; mask bit 1 = keep background
 #   mode 'planes': per cell h rows of ink, then h rows of mask
+#   a '+' after the mode: mask bit 1 = drawn (the other way round)
 def sprites(res, count, note):
     return (res, res + '.bin', 0, 5, 42, count, 13, 'plain', note)
 
@@ -68,8 +69,18 @@ SHEETS = [
     ('fire', 'fire.bin', 0, 1, 16, 9, 9, 'plain', 'torch flame, 9 frames'),
     ('font1', 'font1.bin', 0, 1, 8, 96, 16, 'plain', 'ending font, chars 32..127'),
     ('menu_font', 'menu_font.bin', 0, 1, 8, 96, 16, 'plain', 'menu font, chars 32..127'),
+    ('intro_font', 'intro.bin', 0x934A - 26000, 1, 8, 96, 16, 'plain', 'intro titles font, chars 32..127 (#60..#7F are Russian letters)'),
+    ('intro_presents', 'intro.bin', 0xACA8 + 2 - 26000, 10, 40, 1, 1, 'pair+', 'intro: "presents", put over the title picture'),
+    ('intro_gameby', 'intro.bin', 0xAB3E + 2 - 26000, 9, 20, 1, 1, 'pair+', 'intro: "a game by", put over the title picture'),
+    ('intro_hourglass', 'intro.bin', 0x964A + 2 - 26000, 3, 31, 1, 1, 'pair+', 'intro: hourglass in the palace picture'),
+    ('intro_figure', 'intro.bin', 0x9712 - 26000, 3, 48, 1, 1, 'planes+', 'intro: figure that fades in in the palace picture'),
 ] + tiles('tiles') + tiles('tilesa') + longgate('longgate') + longgate('longgata') + longgate('longgatb')
-SCREENS = [('loading', 'loading.bin', 'loading screen (standard 6912-byte screen)')]
+SCREENS = [('loading', 'loading.bin', 'loading screen (standard 6912-byte screen)'),
+           ('intro_title', 'intro_title.scr', 'intro: title picture'),
+           ('intro_logo', 'intro_logo.scr', 'intro: logo over the title picture (the top third of the bitmap is not used, its colours are)'),
+           ('intro_story1', 'intro_story1.scr', 'intro: story, page 1'),
+           ('intro_story2', 'intro_story2.scr', 'intro: story, page 2'),
+           ('intro_palace', 'intro_palace.scr', 'intro: palace')]
 
 PAL = [(0, 0, 0), (0, 0, 205), (205, 0, 0), (205, 0, 205), (0, 205, 0), (0, 205, 205), (205, 205, 0), (205, 205, 205),
        (0, 0, 0), (0, 0, 255), (255, 0, 0), (255, 0, 255), (0, 255, 0), (0, 255, 255), (255, 255, 0), (255, 255, 255)]
@@ -93,6 +104,7 @@ def cell_origin(sh, i):
 def addr(sh, i, y, x):
     """-> (ink offset, mask offset or None) of byte x in row y of cell i"""
     name, res, off, w, h, n, cols, mode, note = sh
+    mode = mode.rstrip('+')
     if mode == 'pair':
         p = off + (i * h + y) * w * 2 + x * 2
         return p, p + 1
@@ -115,6 +127,7 @@ def export_sheet(sh, data):
                 if max(p, q or 0) >= len(data):
                     continue                                  # beyond the file: left as grid colour
                 d = data[p]; m = data[q] if q is not None else 0
+                if mode.endswith('+'): m ^= 0xFF
                 for b in range(8):
                     bit = 0x80 >> b
                     if q is not None:
@@ -149,7 +162,7 @@ def import_sheet(sh, img, data):
                         d |= 0x80 >> b
                 data[p] = d
                 if q is not None:
-                    data[q] = m
+                    data[q] = m ^ (0xFF if mode.endswith('+') else 0)
 
 
 def export_scr(d):

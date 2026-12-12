@@ -20,7 +20,38 @@ GSBUF   EQU     #C000           ; chunk buffer (free at boot)
 
         ORG     #8000
 
-        CALL    DETECT
+        LD      (GBASE),HL      ; HL = first sector of the disk map (see boot.asm)
+        LD      HL,GS_CHUNKS    ; relative sector numbers -> sector, track
+GFIX    LD      E,(HL)
+        INC     HL
+        LD      D,(HL)
+        DEC     HL
+        LD      A,D
+        OR      E
+        JR      Z,GFIXED        ; end of the list
+        PUSH    HL
+        LD      HL,(GBASE)
+        ADD     HL,DE
+        EX      DE,HL
+        POP     HL
+        LD      A,E
+        AND     15
+        LD      (HL),A
+        INC     HL
+        LD      A,E
+        SRL     D
+        RRA
+        SRL     D
+        RRA
+        SRL     D
+        RRA
+        SRL     D
+        RRA
+        LD      (HL),A
+        LD      DE,7
+        ADD     HL,DE
+        JR      GFIX
+GFIXED  CALL    DETECT
         RET     C               ; no card (or too little RAM): the game stays silent on GS
         CALL    SENDALL
         RET     C
@@ -284,6 +315,7 @@ SAW     IN      A,(GSCOM)
         JR      SAR
 
 CHUNKP  DEFW    GS_CHUNKS
+GBASE   DEFW    0
 BUFN    DEFW    0
 BUFP    DEFW    0
 

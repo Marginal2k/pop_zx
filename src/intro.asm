@@ -1,11 +1,21 @@
 ;==============================================================================
 ; PRINCE OF PERSIA  (ZX Spectrum 128, TR-DOS)
-; Intro (titles + Pro Tracker music). No source survived for this block: it is
-; the binary from the master disk (res/intro.bin, already decrypted) with the
-; disk access re-assembled here so that it goes through the disk layer.
+; Intro (pictures, titles, Pro Tracker music). No source survived for this
+; block: it is the binary from the master disk (res/intro.bin, already
+; decrypted). Re-assembled here: the disk access (through the disk layer), the
+; picture unpacker and everything a translation needs to change.
 ;
 ;   26000  Pro Tracker player + module
 ;   32000  entry
+;   #924A  titles font - 256 (8x8, chars 32..127)      gfx/intro_font.png
+;   #964A  hourglass, 24x31 with mask                  gfx/intro_hourglass.png
+;   #9712  figure that fades in, 24x48 with mask       gfx/intro_figure.png
+;   #983E  logo: two lower screen thirds + attributes  gfx/intro_logo.png
+;   #AB3E  "a game by", 72x20 with mask                gfx/intro_gameby.png
+;   #ACA8  "presents", 80x40 with mask                 gfx/intro_presents.png
+;   #B3B0  picture unpacker, the four pictures (ZX0)   gfx/intro_title.png, intro_story1.png,
+;                                                      intro_story2.png, intro_palace.png
+;          titles text                                 res/intro_titles.txt
 ;==============================================================================
 
         INCLUDE "disk.inc"
@@ -56,3 +66,65 @@ INTRO_LOADS
         CALL    DSK_READ
         RET
         ASSERT  $ == #7E6E
+
+;------------------------------------------------------------------------------
+; Titles: 32 characters a line, a zero byte ends the text; room for 127 lines.
+; (The scroller pages another bank in at #C000, so the text must stay below.)
+        ORG     32735
+TITLES  INCBIN  "intro_titles.bin"
+        ASSERT  $ <= #8FDF              ; too many lines of titles
+        DEFS    #8FDF-$,0
+
+;------------------------------------------------------------------------------
+; Logo "Prince of Persia": copied over the title picture as it is
+        ORG     #983E
+        INCBIN  "intro_logo.scr",2048,4864
+
+;------------------------------------------------------------------------------
+; Pictures. The master disk had a ready-made screen packer here; now they are
+; ZX0 streams, a bitmap and attributes each. As before, the bitmap goes to the
+; screen (whose attributes are black at that moment) and the attributes to
+; #B000, from where the intro fades them in.
+        ORG     #B3B0
+PICSHOW JR      PICGO
+PICNUM  DEFB    1                       ; #B3B2: the intro puts the picture number here
+PICGO   LD      A,(PICNUM)
+        DEC     A
+        ADD     A,A
+        ADD     A,A
+        LD      E,A
+        LD      D,0
+        LD      HL,PICTAB
+        ADD     HL,DE
+        LD      E,(HL)
+        INC     HL
+        LD      D,(HL)
+        INC     HL
+        PUSH    HL
+        EX      DE,HL
+        LD      DE,#4000
+        CALL    dzx0_standard
+        POP     HL
+        LD      A,(HL)
+        INC     HL
+        LD      H,(HL)
+        LD      L,A
+        LD      DE,#B000
+        JP      dzx0_standard
+
+PICTAB  DEFW    PIC1B,PIC1A, PIC2B,PIC2A, PIC3B,PIC3A, PIC4B,PIC4A
+
+        INCLUDE "dzx0_standard.asm"
+
+PIC1B   INCBIN  "intro_title.bmp.zx0"
+PIC1A   INCBIN  "intro_title.atr.zx0"
+PIC2B   INCBIN  "intro_story1.bmp.zx0"
+PIC2A   INCBIN  "intro_story1.atr.zx0"
+PIC3B   INCBIN  "intro_story2.bmp.zx0"
+PIC3A   INCBIN  "intro_story2.atr.zx0"
+PIC4B   INCBIN  "intro_palace.bmp.zx0"
+PIC4A   INCBIN  "intro_palace.atr.zx0"
+
+INTRO_END
+        ASSERT  INTRO_END <= 26000+N_INTRO*256     ; the pictures do not fit the block
+        DEFS    26000+N_INTRO*256-$,0
