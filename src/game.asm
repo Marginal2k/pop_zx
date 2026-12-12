@@ -1504,6 +1504,7 @@ REXIT   IM      1
     IF LVL == 1 || LVL == 3 || LVL == 5 || LVL == 7 || LVL == 8 || LVL == 11
         CALL    DSK_READ
         CALL    39000
+        EI                      ; the third cutscene comes back with interrupts off
     ENDIF
     IF LVL < 12
         LD      HL,#4000

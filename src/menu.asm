@@ -428,7 +428,9 @@ AFTER   LD      BC,N_CUT1*256+5
         CALL    DSK_READ
         LD      A,16
         CALL    SETPAGE
-        JP      39000
+        CALL    39000
+        EI                      ; the third cutscene comes back with interrupts off
+        RET
 AFTER3  LD      DE,D_CUT2
         JR      AFTER
 AFTER7  LD      DE,D_CUT3
