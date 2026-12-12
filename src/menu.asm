@@ -5,6 +5,7 @@
 ; Converted from the original TASM 3 sources to sjasmplus.
 ; Copy protection removed, disk positions are symbols from disk.inc.
 ;==============================================================================
+        INCLUDE "texts_menu.inc"        ; res/ (or the folder given by --res)
         ORG     #A000+6144
 BUF     DEFS    300
 BUF1    DEFS    300
@@ -415,7 +416,9 @@ GO12    CALL    AFTER151
         LD      BC,N_LEVELPRG*256+5
         JP      DSK_READ
 STACK   DEFW    0
-PASS    DEFB    #80,22,9,7,"Wwedite parolx",22,11,#8A
+PASS    DEFB    #80,22,9,7
+        T_PASS
+        DEFB    22,11,#8A
 WORD    DEFS    7,#20
 CLEVEL  DEFB    0
 AFTER151
@@ -751,9 +754,11 @@ SCR     DEFB    6,1,9,2,10,2,13,2,14,2,16,3,17,1,18,2,59,1
         DEFB    70,3,48,2,91,3,93,4,98,3,97,3,39,3
         DEFB    27,2,147,2,151,1,152,255,0
 
-MES1    DEFB    "Wwesti parolx",0
+MES1    T_MES1
+        DEFB    0
 MES2    DEFB    "      <",0
-MES3    DEFB    "Nowaq igra",0
+MES3    T_MES3
+        DEFB    0
 MES4    DEFB    "    >",0
 ;----- LEVEL --------
 AHEI    EQU     #FA89

@@ -52,6 +52,9 @@ GFIX    LD      E,(HL)
         ADD     HL,DE
         JR      GFIX
 GFIXED  CALL    KSETUP          ; joystick
+    IFDEF NO_GS
+        RET                     ; a disk without the sample bank (Opus): the joystick only
+    ENDIF
         CALL    DETECT
         RET     C               ; no card (or too little RAM): the game stays silent on GS
         CALL    SENDALL

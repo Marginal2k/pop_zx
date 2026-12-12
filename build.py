@@ -107,8 +107,8 @@ def assemble(name, source, org, size, defines=None, extra=()):
         f.write('        INCLUDE "%s"\n' % source)
         f.write('        SAVEBIN "%s",%d,%d\n' % (binf.replace('\\', '/'), org, size))
     cmd = [SJASM, '--nologo', '--msg=war', '-Wno-opkeyword', '-I' + SRC, '-I' + os.path.join(OUT, 'obj'), '-I' + RES, '--sym=' + symf]
-    if RES_ALT:
-        cmd.insert(cmd.index('-I' + RES), '-I' + RES_ALT)
+    if RES_ALT:                         # sjasmplus looks in the folder given last first
+        cmd.insert(cmd.index('-I' + RES) + 1, '-I' + RES_ALT)
     cmd += ['-D%s=%s' % kv for kv in (defines or {}).items()]
     if LISTING:
         cmd.append('--lst=' + os.path.join(OUT, 'lst', name + '.lst'))

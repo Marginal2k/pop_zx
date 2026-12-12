@@ -215,8 +215,8 @@ sjasmplus и удобен для правок, модов и портирова�
 | две страницы истории в заставке | картинки `gfx/intro_story1.png`, `intro_story2.png` | нарисован в картинке |
 | «presents», «a game by», логотип с копирайтом | `gfx/intro_presents.png`, `intro_gameby.png`, `intro_logo.png` | нарисован |
 | титры заставки (бегут снизу вверх) | `res/intro_titles.txt`: до 128 строк по 32 знака, пустые строки в конце не считаются | `gfx/intro_font.png` |
-| меню и ввод пароля | `src/menu.asm`: `MES1`..`MES4`, `PASS` | `gfx/menu_font.png` |
-| текст финала | `src/ending.asm`: `TEXT`, `NLEV` | `gfx/font1.png` |
+| меню и ввод пароля | `res/texts_menu.inc` | `gfx/menu_font.png` (латиницы в нём нет) |
+| текст финала | `res/texts_ending.inc` («LEVEL 12» — `src/ending.asm`, `NLEV`) | `gfx/font1.png` |
 | «Game paused», «MINUTES LEFT», «SECONDS LEFT» | `src/kernel.asm`: `PTXT`, `MINL`, `SECL` | шрифт ПЗУ |
 | «LEVEL n», пароль уровня | `src/game.asm`: рядом с `PWORD` | шрифт ПЗУ |
 | «LOADING DATA...» | картинка `gfx/loading.png` | нарисован |
