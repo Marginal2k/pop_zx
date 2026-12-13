@@ -133,10 +133,10 @@ PDD_INIT
         RET
 
 ; HL = address, D = track, E = sector (of the disk map), BC = bytes: read them.
-; Interrupts are off while the +D is paged in; the state found is restored.
-PDREAD  LD      A,I             ; P/V = IFF
-        PUSH    AF
-        DI
+; Interrupts are off while the +D is paged in and ON at return, as after TR-DOS: the
+; game counts on it (the third cutscene, after level 7, comes back with them off, and
+; the pause that follows the next read is a HALT).
+PDREAD  DI
         PUSH    HL
         LD      A,D             ; map sector = track*16 + sector
         LD      L,A
@@ -167,13 +167,11 @@ PDR_TRY PUSH    HL
 PDR_OK
 PDR_RED LD      A,0             ; read after an error: the border black again
         OR      A
-        JR      Z,PDR_IFF
+        JR      Z,PDR_END
         XOR     A
         LD      (PDR_RED+1),A
         OUT     (#FE),A
-PDR_IFF POP     AF
-        RET     PO
-        EI
+PDR_END EI
         RET
 
 ; ---- block stored as is: its exact length in one read
